@@ -1443,6 +1443,37 @@ textarea {
   margin-left: 0;
 }
 
+/* Botones de Registros en dos filas: Cotejar personal y Ver solapes arriba,
+   Informe e Informe individual debajo, cada pareja con el mismo ancho. */
+.records-results-toolbar .records-actions-column > .results-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px;
+}
+
+/* Calendario e Historial laboral, a la derecha; las bajas quedan a la izquierda. */
+.records-ausencia-chip.is-derecha {
+  margin-left: auto;
+}
+
+/* Columna central: contador de horas del periodo y debajo la bolsa de horas,
+   los dos del mismo ancho y con la misma letra. */
+.records-center-column {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 3px;
+}
+
+.records-results-toolbar .records-center-column #records-bolsa-saldo {
+  min-width: 0;
+  padding: 3px 8px;
+  border-radius: 7px;
+  font-size: 0.7rem;
+  line-height: 1.1;
+  text-align: center;
+}
+
 .records-ausencias-summary.hidden {
   display: none;
 }
@@ -1735,6 +1766,35 @@ button.records-ausencia-chip:hover {
 
 #records-bolsa-saldo {
   cursor: pointer;
+}
+
+/* Contador de la izquierda de Registros con la misma letra que el contador de
+   horas del centro (.records-period-summary). Va aqui, tras
+   .private-tab-panel .summary-chip, para ganarle en la cascada. */
+.private-tab-panel .records-results-toolbar #records-summary {
+  display: grid;
+  gap: 2px;
+  padding: 3px 8px;
+  border-radius: 7px;
+  color: #344054;
+  font-size: 0.7rem;
+  font-weight: 400;
+  line-height: 1.1;
+}
+
+/* Una linea por bloque (registros/horas, solapes, abona/factura); texto normal
+   y los numeros en negrita, como el contador de horas del centro. */
+.records-summary-line {
+  display: block;
+  white-space: nowrap;
+}
+
+.private-tab-panel .records-results-toolbar #records-summary strong {
+  display: inline;
+  margin: 0;
+  color: var(--text);
+  font-size: inherit;
+  font-weight: 700;
 }
 
 #records-bolsa-saldo:hover {
@@ -4297,6 +4357,43 @@ button.tag-chip.warm-button:hover {
   vertical-align: middle;
   background: #fee2e2;
   color: #991b1b;
+}
+
+/* Horario compartido que la nomina paga una vez (clase dentro de un turno
+   general): no es un error, solo se informa. Sin tenido de fila. */
+.record-merged-badge {
+  display: inline-block;
+  margin-left: 4px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  font-size: 0.66rem;
+  font-weight: 700;
+  white-space: nowrap;
+  vertical-align: middle;
+  background: #e0f2fe;
+  color: #075985;
+  cursor: help;
+}
+
+/* REG + HCOMP del mismo puesto a la vez: las complementarias se pagan aparte a
+   proposito. Informativo, como .record-merged-badge, en verde. */
+.record-paid-apart-badge {
+  display: inline-block;
+  margin-left: 4px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  font-size: 0.66rem;
+  font-weight: 700;
+  white-space: nowrap;
+  vertical-align: middle;
+  background: #dcfce7;
+  color: #166534;
+  cursor: help;
+}
+
+.records-period-summary-item.records-period-summary-pay {
+  color: #075985;
+  cursor: help;
 }
 
 .records-table tr.record-row-solape > td {

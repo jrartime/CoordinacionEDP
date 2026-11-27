@@ -32,7 +32,7 @@
     <link rel="preconnect" href="https://esm.sh" />
     <link rel="preconnect" href="https://epbtoarkinvgcaewbtvs.supabase.co" />
     <link rel="stylesheet" href="./concilia-integrated.css?v=20261118-2" />
-    <link rel="stylesheet" href="./styles.css?v=20261125-6" />
+    <link rel="stylesheet" href="./styles.css?v=20261127-5" />
   </head>
   <body>
     <script>
@@ -967,11 +967,14 @@
                 <div class="results-toolbar section-summary-toolbar records-results-toolbar">
                   <div class="results-summary">
                     <p id="records-summary" class="summary-chip">Cargando registros...</p>
-                    <p id="records-bolsa-saldo" class="summary-chip hidden"></p>
                   </div>
-                  <div id="records-period-summary" class="records-period-summary hidden" aria-live="polite">
-                    <div id="records-period-summary-values" class="records-period-summary-values"></div>
-                    <p id="records-period-summary-theoretical" class="records-period-summary-theoretical"></p>
+                  <!-- Contador de horas del periodo y, debajo, la bolsa de horas, del mismo ancho. -->
+                  <div class="records-center-column">
+                    <div id="records-period-summary" class="records-period-summary hidden" aria-live="polite">
+                      <div id="records-period-summary-values" class="records-period-summary-values"></div>
+                      <p id="records-period-summary-theoretical" class="records-period-summary-theoretical"></p>
+                    </div>
+                    <p id="records-bolsa-saldo" class="summary-chip hidden"></p>
                   </div>
                   <div class="records-actions-column">
                   <div class="results-actions">
@@ -10767,7 +10770,7 @@
     <script src="./delitos-sexuales.js?v=20261118-7" defer></script>
     <script src="./word-a-pdf.js?v=20261117-1" defer></script>
     <script src="./rd723-anexo.js?v=20261118-3" defer></script>
-    <script src="./app.js?v=20261125-3" defer></script>
+    <script src="./app.js?v=20261127-8" defer></script>
     <script src="./programacion-carga.js?v=20261114-1" defer></script>
     <script src="./pasar-registros.js?v=20261125-9" defer></script>
   </body>

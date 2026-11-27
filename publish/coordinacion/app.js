@@ -16349,6 +16349,11 @@ function getRecordsPeriodTotals(rows) {
   const totals = { horas: 0, hc: 0, hfest: 0, hmon: 0, pnr: 0, noct: 0 };
   rows.forEach((row) => addRecordReportHours(totals, row));
   totals.total = totals.horas + totals.hc + totals.hfest + totals.hmon + totals.pnr;
+  // Horario compartido (clase dentro de un turno del mismo puesto y tipo de
+  // hora): los contadores cuentan cada registro entero, como la factura; la
+  // nomina paga una vez el tramo comun. Ver computeRecordsOverlapAnalysis.
+  totals.compartidas = computeRecordsOverlapAnalysis(rows).duplicatedHours;
+  totals.aPagar = Math.max(totals.total - totals.compartidas, 0);
   return totals;
 }
 
@@ -16370,7 +16375,14 @@ function renderRecordsPeriodTotals(totals) {
           formatRecordHours(totals[key])
         )}</strong></span>`
     )
-    .join("");
+    .join("") +
+    (totals.compartidas
+      ? `<span class="records-period-summary-item records-period-summary-pay" title="${escapeHtml(
+          `Hay clases dentro de un turno del mismo puesto y tipo de hora (${formatRecordHours(
+            totals.compartidas
+          )} h de horario compartido). El Total las cuenta enteras, como la factura; la nómina paga una sola vez el tramo común.`
+        )}">A pagar <strong>${escapeHtml(formatRecordHours(totals.aPagar))}</strong></span>`
+      : "");
 }
 
 async function updateRecordsPeriodSummary() {
@@ -16581,7 +16593,8 @@ async function updateRecordsAusenciasSummary() {
     ...(resto.length
       ? [{ clase: "", texto: `+${resto.length} más`, titulo: resto.map((item) => item.texto).join("\n"), inicio: resto[0].inicio }]
       : []),
-    { clase: "is-calendario", texto: "📅 Calendario", titulo: "Ver todas sus bajas y permisos en un calendario", inicio: "" },
+    // is-derecha: Calendario e Historial van alineados a la derecha de la columna.
+    { clase: "is-calendario is-derecha", texto: "📅 Calendario", titulo: "Ver todas sus bajas y permisos en un calendario", inicio: "" },
     { clase: "is-calendario", texto: "📋 Historial laboral", titulo: "Ver el historial laboral de esta persona", accion: "historial" },
   ];
   recordsAusenciasSummary.innerHTML = todos
@@ -16861,7 +16874,10 @@ function closeRecordsAusenciasPanel() {
   ausenciasState = null;
 }
 
-function buildRecordsSummaryText(rows) {
+// Contador de la izquierda de Registros, en hasta tres lineas: registros y
+// horas; solapes y horario compartido; abona/factura. Texto normal y numeros en
+// negrita (.records-summary-line / strong en styles.css).
+function buildRecordsSummaryHtml(rows) {
   const n = rows.length;
   let horas = 0;
   let abonado = 0;
@@ -16875,15 +16891,33 @@ function buildRecordsSummaryText(rows) {
     abonado += Number(row.apunte_abonado) || 0;
     facturado += Number(row.apunte_facturado) || 0;
   }
-  let base = `${n} ${n === 1 ? "registro" : "registros"} · ${formatRecordHours(horas)} h`;
+  const num = (value) => `<strong>${escapeHtml(value)}</strong>`;
+  const lines = [
+    `${num(n.toLocaleString("es-ES"))} ${n === 1 ? "registro" : "registros"} · ${num(formatRecordHours(horas))} h`,
+  ];
+  const middle = [];
   const solapes = rows.filter((row) => recordsOverlapMap.has(String(row.id))).length;
   if (solapes) {
-    base += ` · ${solapes} con solape`;
+    middle.push(`${num(solapes)} con solape`);
   }
-  if (!hasApunte) {
-    return base;
+  const compartidos = rows.filter((row) => recordsMergedOverlapMap.has(String(row.id))).length;
+  if (compartidos) {
+    const duplicadas = computeRecordsOverlapAnalysis(rows).duplicatedHours;
+    middle.push(
+      `${num(compartidos)} con horario compartido (nómina paga ${num(formatRecordHours(Math.max(horas - duplicadas, 0)))} h)`
+    );
   }
-  return `${base} · abona ${formatRecordHours(abonado)} h · factura ${formatRecordHours(facturado)} h`;
+  const aparte = rows.filter((row) => recordsPaidApartOverlapMap.has(String(row.id))).length;
+  if (aparte) {
+    middle.push(`${num(aparte)} con HCOMP dentro del turno (se paga aparte)`);
+  }
+  if (middle.length) {
+    lines.push(middle.join(" · "));
+  }
+  if (hasApunte) {
+    lines.push(`abona ${num(formatRecordHours(abonado))} h · factura ${num(formatRecordHours(facturado))} h`);
+  }
+  return lines.map((line) => `<span class="records-summary-line">${line}</span>`).join("");
 }
 
 function renderRecordsTable() {
@@ -16897,7 +16931,7 @@ function renderRecordsTable() {
   }
 
   if (recordsSummary) {
-    recordsSummary.textContent = buildRecordsSummaryText(filteredRecordsRows);
+    recordsSummary.innerHTML = buildRecordsSummaryHtml(filteredRecordsRows);
   }
   updateRecordsOverlapButton();
   void updateRecordsPeriodSummary();
@@ -16977,6 +17011,8 @@ function renderRecordsTable() {
             }
             content += renderRecordSubstitutionBadge(row);
             content += renderRecordOverlapBadge(row);
+            content += renderRecordMergedOverlapBadge(row);
+            content += renderRecordPaidApartBadge(row);
           }
           if (column.key === "estado_facturacion") {
             content = renderRecordBillingBadge(row);
@@ -17050,7 +17086,7 @@ function comparisonIntervalKey(row) {
   return `${String(row.hora_inicio || "").slice(0, 5)}-${String(row.hora_fin || "").slice(0, 5)}`;
 }
 
-function renderComparisonRows(rows, source, pending = []) {
+function renderComparisonRows(rows, source, pending = [], mergedIds = new Set(), paidApartIds = new Set()) {
   if (!rows.length) return '<p class="records-compare-empty">Sin datos</p>';
   const pendingIds = new Set(pending.map((row) => String(row.id)));
   return `
@@ -17073,9 +17109,15 @@ function renderComparisonRows(rows, source, pending = []) {
           ? `<span class="records-compare-time" data-record-time="${escapeHtml(row.id)}" title="Doble clic para editar el horario">${timeText}</span>
              <button type="button" class="records-compare-edit" data-record-time-edit="${escapeHtml(row.id)}" title="Editar horario" aria-label="Editar horario">&#9998;</button>`
           : timeText;
+        const merged = source === "records" && mergedIds.has(String(row.id))
+          ? ` <span class="record-merged-badge" title="Horario compartido con otro registro del mismo puesto y tipo de hora: se coteja y se paga una sola vez el tramo común.">&#10697; Se paga una vez</span>`
+          : "";
+        const apart = source === "records" && paidApartIds.has(String(row.id))
+          ? ` <span class="record-paid-apart-badge" title="Coincide con otro registro del mismo puesto (uno REG y otro HCOMP): se coteja como tiempo trabajado una vez, pero la nómina paga las complementarias aparte.">&#65291; Se paga aparte</span>`
+          : "";
         return `
           <div class="records-compare-row">
-            <strong>${pick}${timeCell}</strong>
+            <strong>${pick}${timeCell}${merged}${apart}</strong>
             <span>${escapeHtml(formatComparisonDuration(minutes))}</span>
             ${detail ? `<small>${escapeHtml(detail)}</small>` : ""}
           </div>
@@ -17083,6 +17125,64 @@ function renderComparisonRows(rows, source, pending = []) {
       }).join("")}
     </div>
   `;
+}
+
+// Intervalos de Registros de un dia tal como los trabaja la persona: cada
+// horario compartido (misma regla que la nomina) se sustituye por su union.
+// Tambien REG + HCOMP del mismo puesto: se pagan aparte, pero la persona esta
+// trabajando ese tiempo una sola vez.
+function getComparisonRecordIntervals(dayRecords) {
+  const analysis = computeRecordsOverlapAnalysis(
+    dayRecords.map((row) => ({ ...row, personal_id: row.personal_id ?? 0, horas: 1 }))
+  );
+  const mergedIds = new Set(analysis.merged.keys());
+  const paidApartIds = new Set(analysis.paidApart.keys());
+  const joinIds = new Set([...mergedIds, ...paidApartIds]);
+  if (!joinIds.size) return { intervals: dayRecords, mergedIds, paidApartIds };
+  const intervals = dayRecords.filter((row) => !joinIds.has(String(row.id)));
+  // Islas por puesto + empresa (sin mirar el tipo de hora) entre las filas a unir.
+  const groups = new Map();
+  for (const row of dayRecords) {
+    if (!joinIds.has(String(row.id))) continue;
+    const key = `${row.puesto_id}||${row.empresa_id ?? ""}`;
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key).push(getRecordMinuteRange(row));
+  }
+  const push = (range) =>
+    intervals.push({ hora_inicio: formatRecordMinutes(range[0]), hora_fin: formatRecordMinutes(range[1]) });
+  for (const ranges of groups.values()) {
+    ranges.sort((a, b) => a[0] - b[0]);
+    let current = null;
+    for (const [start, end] of ranges) {
+      if (current && start < current[1]) {
+        current[1] = Math.max(current[1], end);
+      } else {
+        if (current) push(current);
+        current = [start, end];
+      }
+    }
+    if (current) push(current);
+  }
+  return { intervals, mergedIds, paidApartIds };
+}
+
+function joinContiguousComparisonIntervals(rows) {
+  const items = rows
+    .filter((row) => row.hora_inicio && row.hora_fin)
+    .map((row) => ({ start: String(row.hora_inicio).slice(0, 5), end: String(row.hora_fin).slice(0, 5) }))
+    .sort((a, b) => a.start.localeCompare(b.start));
+  const joined = [];
+  for (const item of items) {
+    const last = joined[joined.length - 1];
+    // Solo tramos dentro del dia (fin > inicio); uno que cruza medianoche no se une.
+    if (last && last.end > last.start && item.end > item.start && item.start === last.end) {
+      last.end = item.end;
+    } else {
+      joined.push({ ...item });
+    }
+  }
+  const sinHorario = rows.filter((row) => !row.hora_inicio || !row.hora_fin);
+  return [...joined.map((item) => ({ hora_inicio: item.start, hora_fin: item.end })), ...sinHorario];
 }
 
 function buildRecordsControlComparison(records, controls, dateFrom, dateTo) {
@@ -17110,7 +17210,15 @@ function buildRecordsControlComparison(records, controls, dateFrom, dateTo) {
   return dates.map((date) => {
     const dayRecords = recordsByDate.get(date) || [];
     const dayControls = controlsByDate.get(date) || [];
-    const recordMinutes = dayRecords.reduce(
+    // Horario compartido (clase dentro de un turno del mismo puesto y tipo de
+    // hora): la persona lo trabaja una vez, asi que se coteja la UNION, igual
+    // que la paga la nomina. Ver computeRecordsOverlapAnalysis.
+    const { intervals: recordIntervalsList, mergedIds, paidApartIds } = getComparisonRecordIntervals(dayRecords);
+    const recordMinutes = recordIntervalsList.reduce(
+      (sum, row) => sum + (recordIntervalMinutes(row.hora_inicio, row.hora_fin) || 0),
+      0
+    );
+    const billedMinutes = dayRecords.reduce(
       (sum, row) => sum + (recordIntervalMinutes(row.hora_inicio, row.hora_fin) || 0),
       0
     );
@@ -17118,14 +17226,21 @@ function buildRecordsControlComparison(records, controls, dateFrom, dateTo) {
       (sum, row) => sum + (recordIntervalMinutes(row.hora_inicio, row.hora_fin) || 0),
       0
     );
-    const recordIntervals = dayRecords.map(comparisonIntervalKey).sort().join("|");
-    const controlIntervals = dayControls.map(comparisonIntervalKey).sort().join("|");
-    const exact = recordIntervals === controlIntervals && dayRecords.length === dayControls.length;
+    // Para decidir si encaja se compara el tiempo trabajado, no el numero de
+    // filas: los tramos seguidos (09:30-11:30 + 11:30-13:30) se unen en los dos
+    // lados, porque son la misma jornada partida en actividades.
+    const recordJoined = joinContiguousComparisonIntervals(recordIntervalsList);
+    const controlJoined = joinContiguousComparisonIntervals(dayControls);
+    const recordIntervals = recordJoined.map(comparisonIntervalKey).sort().join("|");
+    const controlIntervals = controlJoined.map(comparisonIntervalKey).sort().join("|");
+    const exact = recordIntervals === controlIntervals && recordJoined.length === controlJoined.length;
     const sameTotal = recordMinutes === controlMinutes;
     const empty = !dayRecords.length && !dayControls.length;
     // Turnos de Control personal sin su equivalente exacto en Registros: son los
     // que se pueden pasar a Registros (hace falta horario completo para las horas).
-    const recordKeys = new Set(dayRecords.map(comparisonIntervalKey));
+    // Un turno de Control que coincide con la union de un horario compartido
+    // tampoco esta pendiente: ya esta en Registros, repartido en varias filas.
+    const recordKeys = new Set([...dayRecords, ...recordIntervalsList, ...recordJoined].map(comparisonIntervalKey));
     const pendingControl = dayControls.filter(
       (row) => row.hora_inicio && row.hora_fin && !recordKeys.has(comparisonIntervalKey(row))
     );
@@ -17135,6 +17250,9 @@ function buildRecordsControlComparison(records, controls, dateFrom, dateTo) {
       dayControls,
       pendingControl,
       recordMinutes,
+      billedMinutes,
+      mergedIds,
+      paidApartIds,
       controlMinutes,
       status: empty ? "empty" : exact ? "match" : sameTotal ? "warning" : "mismatch",
     };
@@ -17483,8 +17601,16 @@ function renderRecordsCompareDays() {
         </header>
         <div class="records-compare-columns">
           <div>
-            <h4>Registros <span>${formatComparisonDuration(day.recordMinutes)}</span></h4>
-            ${renderComparisonRows(day.dayRecords, "records")}
+            <h4>Registros <span${
+              day.billedMinutes !== day.recordMinutes
+                ? ` title="${escapeHtml(`Se facturan ${formatComparisonDuration(day.billedMinutes)}; el horario compartido cuenta una sola vez.`)}"`
+                : ""
+            }>${formatComparisonDuration(day.recordMinutes)}${
+              day.billedMinutes !== day.recordMinutes
+                ? ` · factura ${formatComparisonDuration(day.billedMinutes)}`
+                : ""
+            }</span></h4>
+            ${renderComparisonRows(day.dayRecords, "records", [], day.mergedIds, day.paidApartIds)}
           </div>
           <div>
             <h4>Control personal <span>${formatComparisonDuration(day.controlMinutes)}</span></h4>
@@ -18690,8 +18816,16 @@ function buildPersonReportData(rows) {
       })),
     }));
 
+  // Horario compartido (clase dentro de un turno general, mismo puesto y tipo
+  // de hora): cada registro cuenta entero aqui y en la factura, pero la nomina
+  // paga una vez el tramo comun. Ver computeRecordsOverlapAnalysis.
+  const overlap = computeRecordsOverlapAnalysis(sorted);
+  const horasCompartidas = overlap.duplicatedHours;
+
   return {
     personName: String(sorted[0]?.personal || "").trim() || "Sin personal",
+    horasCompartidas,
+    horasPagar: Math.max(totalHoras - horasCompartidas, 0),
     daily: Array.from(dailyMap.entries())
       .map(([fecha, horas]) => ({ fecha, horas }))
       .sort((a, b) => a.fecha.localeCompare(b.fecha)),
@@ -18765,6 +18899,7 @@ function renderPersonReportPreview(data, range) {
     recordsPersonReportSummary.textContent =
       `${data.personName} · ${formatDisplayDate(range.from) || "-"} - ${formatDisplayDate(range.to) || "-"} · ` +
       `${formatRecordHours(data.totalHoras)} h en ${data.daily.length} ${data.daily.length === 1 ? "día" : "días"}` +
+      (data.horasCompartidas ? ` · nómina paga ${formatRecordHours(data.horasPagar)} h (horario compartido)` : "") +
       (bolsaParts.length ? ` · ${bolsaParts.join(" · ")}` : "");
   }
   if (!recordsPersonReportContent) {
@@ -18855,6 +18990,11 @@ function renderPersonReportPreview(data, range) {
           <tbody>${dailyRowsHtml}</tbody>
           <tfoot>
             <tr><td colspan="5">Total</td><td class="numeric-cell">${escapeHtml(formatRecordHours(data.totalHoras))}</td></tr>
+            ${
+              data.horasCompartidas
+                ? `<tr title="Hay registros con horario compartido (una clase dentro de un turno general, mismo puesto y tipo de hora): se facturan enteros, pero la nómina paga una sola vez el tramo común."><td colspan="5">A pagar en nómina (sin repetir horario compartido)</td><td class="numeric-cell">${escapeHtml(formatRecordHours(data.horasPagar))}</td></tr>`
+                : ""
+            }
           </tfoot>
         </table>
       </div>
@@ -18995,6 +19135,11 @@ function exportRecordsPersonReportCsv() {
         .join(",")
     ),
   ];
+  if (data.horasCompartidas) {
+    lines.push("");
+    lines.push(["Total registrado", formatRecordHours(data.totalHoras)].map(toCsvValue).join(","));
+    lines.push(["A pagar en nómina (horario compartido)", formatRecordHours(data.horasPagar)].map(toCsvValue).join(","));
+  }
   if (data.bolsaEntrada || data.bolsaSalida) {
     lines.push("");
     lines.push(["Bolsa de horas del periodo"].map(toCsvValue).join(","));
@@ -19031,7 +19176,8 @@ async function exportRecordsPersonReportPdf() {
     doc.text(data.personName, margin, 25);
     doc.setFontSize(9);
     doc.text(
-      `Periodo: ${formatDisplayDate(range.from) || "-"} - ${formatDisplayDate(range.to) || "-"}   Total: ${formatRecordHours(data.totalHoras)} h`,
+      `Periodo: ${formatDisplayDate(range.from) || "-"} - ${formatDisplayDate(range.to) || "-"}   Total: ${formatRecordHours(data.totalHoras)} h` +
+        (data.horasCompartidas ? `   A pagar en nómina: ${formatRecordHours(data.horasPagar)} h (horario compartido)` : ""),
       margin,
       31
     );
@@ -19064,6 +19210,9 @@ async function exportRecordsPersonReportPdf() {
       rows: [
         ...flattenPersonReportBreakdown(data),
         { dia: "", fecha: "Total", situacion: "", tipoHora: "", horas: "", totalDia: formatRecordHours(data.totalHoras), _seccion: "total" },
+        ...(data.horasCompartidas
+          ? [{ dia: "", fecha: "A pagar en nómina", situacion: "(horario compartido)", tipoHora: "", horas: "", totalDia: formatRecordHours(data.horasPagar), _seccion: "total" }]
+          : []),
       ],
     });
     y += 8;
@@ -19360,7 +19509,9 @@ function drawRecordsPersonReportImage(data, range, only = null) {
     title: "Horas diarias",
     columns: dailyColumns,
     rowLayouts: dailyLayouts,
-    totalLabel: "Total",
+    totalLabel: data.horasCompartidas
+      ? `Total (a pagar en nómina: ${formatRecordHours(data.horasPagar)} h, horario compartido)`
+      : "Total",
     totalValue: formatRecordHours(data.totalHoras),
     valueColumnKey: "totalDia",
   });
@@ -21522,6 +21673,8 @@ function renderRecordSubstitutionBadge(row) {
 // las horas puestas en filas CAMB/LG (David Tella, 08/07/2026), y mirando solo
 // las horas esas filas se marcaban como solape sin serlo.
 let recordsOverlapMap = new Map();
+let recordsMergedOverlapMap = new Map();
+let recordsPaidApartOverlapMap = new Map();
 let recordsOverlapOnly = false;
 
 const RECORD_SITUACIONES_SIN_HORAS = new Set(["CAMB", "LG"]);
@@ -21556,8 +21709,67 @@ function getRecordMinuteRange(row) {
   return [start, end <= start ? 24 * 60 : end];
 }
 
-function computeRecordsOverlaps(rows) {
-  const map = new Map();
+// Solapes que NO son error: horario compartido que la nomina paga una vez.
+// Desde el 16/09/2026 calcular_nomina_devengos (nomina_calculo.sql) fusiona
+// los intervalos solapados del mismo dia y tipo de hora dentro de un mismo
+// historial (puesto + empresa) y paga la UNION; la facturacion sigue sumando
+// cada registro entero. Es el caso de una clase dentro de un horario general
+// de monitorizacion (Alvaro Rodriguez Avello, viernes de noviembre 2026: turno
+// 18:00-22:00 con clases 17:45-18:45 y 19:00-20:00 -> se facturan 6 h y se
+// pagan 4,25 h). Antes esas clases se marcaban CAMB para no pagarlas, y con
+// ello dejaban de facturarse. Aqui solo se replica el criterio del motor para
+// ensenarlo: si cambia alli (tipos de hora fusionados, clave de agrupacion),
+// cambiarlo tambien aqui.
+// Ids de tipo_horas que fusiona el motor: REG(1), HCOMP(2), MONT(3), PNR(5).
+const RECORD_TIPOS_HORA_FUSIONADOS = new Set(["1", "2", "3", "5"]);
+
+function recordOverlapMergedInPayroll(a, b) {
+  return (
+    a.puesto_id != null &&
+    String(a.puesto_id) === String(b.puesto_id) &&
+    String(a.tipo_hora_id ?? "") === String(b.tipo_hora_id ?? "") &&
+    RECORD_TIPOS_HORA_FUSIONADOS.has(String(a.tipo_hora_id ?? "")) &&
+    String(a.empresa_id ?? "") === String(b.empresa_id ?? "")
+  );
+}
+
+// REG + HCOMP del mismo puesto y empresa a la vez: decision deliberada de pagar
+// aparte unas horas que caen dentro del turno (p.ej. clases de sustitucion
+// dentro del horario general, Daniel Gonzalez Hernandez 26/11/2026). El motor
+// fusiona por tipo de hora, asi que el HCOMP no se une al REG y se paga como
+// Horas complementarias. Tampoco es un error del parte.
+function recordOverlapPaidApart(a, b) {
+  const tipos = new Set([String(a.tipo_hora_id ?? ""), String(b.tipo_hora_id ?? "")]);
+  return (
+    a.puesto_id != null &&
+    String(a.puesto_id) === String(b.puesto_id) &&
+    String(a.empresa_id ?? "") === String(b.empresa_id ?? "") &&
+    tipos.size === 2 &&
+    tipos.has("1") &&
+    tipos.has("2")
+  );
+}
+
+function formatRecordMinutes(minutes) {
+  const value = ((minutes % 1440) + 1440) % 1440;
+  const h = Math.floor(value / 60);
+  const m = value % 60;
+  return `${String(minutes >= 1440 && value === 0 ? 24 : h).padStart(2, "0")}:${String(m).padStart(2, "0")}`;
+}
+
+// Devuelve:
+//  - errors: id -> filas con las que choca sin que la nomina lo resuelva
+//    (puesto o tipo de hora distintos): error del parte, como siempre.
+//  - merged: id -> { others, unionStart, unionEnd, sumHours, unionHours }
+//    para las filas de un horario compartido que la nomina paga una vez.
+//  - paidApart: id -> filas REG/HCOMP del mismo puesto con las que coincide
+//    (el HCOMP se paga aparte a proposito, ver recordOverlapPaidApart).
+//  - duplicatedHours: horas que se facturan pero no se pagan (suma - union).
+function computeRecordsOverlapAnalysis(rows) {
+  const errors = new Map();
+  const merged = new Map();
+  const paidApart = new Map();
+  let duplicatedMinutes = 0;
   const buckets = new Map();
   for (const row of rows) {
     if (!recordRowOccupiesTime(row) || row.personal_id == null) continue;
@@ -21573,22 +21785,105 @@ function computeRecordsOverlaps(rows) {
       for (let j = i + 1; j < bucket.length; j += 1) {
         const [bStart, bEnd] = getRecordMinuteRange(bucket[j]);
         if (aStart >= bEnd || bStart >= aEnd) continue;
+        if (recordOverlapMergedInPayroll(bucket[i], bucket[j])) continue;
+        const target = recordOverlapPaidApart(bucket[i], bucket[j]) ? paidApart : errors;
         for (const [row, other] of [
           [bucket[i], bucket[j]],
           [bucket[j], bucket[i]],
         ]) {
           const id = String(row.id);
-          if (!map.has(id)) map.set(id, []);
-          map.get(id).push(other);
+          if (!target.has(id)) target.set(id, []);
+          target.get(id).push(other);
         }
       }
     }
+
+    // Islas de horario compartido, igual que el motor: por puesto + tipo de
+    // hora + empresa, ordenadas por inicio; una fila abre isla nueva si empieza
+    // cuando (o despues de que) acaba todo lo anterior.
+    const groups = new Map();
+    for (const row of bucket) {
+      if (!RECORD_TIPOS_HORA_FUSIONADOS.has(String(row.tipo_hora_id ?? "")) || row.puesto_id == null) continue;
+      const key = `${row.puesto_id}||${row.tipo_hora_id}||${row.empresa_id ?? ""}`;
+      if (!groups.has(key)) groups.set(key, []);
+      groups.get(key).push(row);
+    }
+    for (const group of groups.values()) {
+      if (group.length < 2) continue;
+      const items = group
+        .map((row) => ({ row, range: getRecordMinuteRange(row) }))
+        .sort((a, b) => a.range[0] - b.range[0] || a.range[1] - b.range[1]);
+      let island = [];
+      let islandEnd = -1;
+      const closeIsland = () => {
+        if (island.length < 2) return;
+        const unionStart = island[0].range[0];
+        const unionEnd = islandEnd;
+        const sumMinutes = island.reduce((acc, item) => acc + (item.range[1] - item.range[0]), 0);
+        duplicatedMinutes += sumMinutes - (unionEnd - unionStart);
+        for (const item of island) {
+          merged.set(String(item.row.id), {
+            others: island.filter((other) => other !== item).map((other) => other.row),
+            unionStart,
+            unionEnd,
+            sumHours: sumMinutes / 60,
+            unionHours: (unionEnd - unionStart) / 60,
+          });
+        }
+      };
+      for (const item of items) {
+        if (island.length && item.range[0] >= islandEnd) {
+          closeIsland();
+          island = [];
+          islandEnd = -1;
+        }
+        island.push(item);
+        islandEnd = Math.max(islandEnd, item.range[1]);
+      }
+      closeIsland();
+    }
   }
-  return map;
+  return { errors, merged, paidApart, duplicatedHours: duplicatedMinutes / 60 };
 }
 
 function refreshRecordsOverlaps() {
-  recordsOverlapMap = computeRecordsOverlaps(recordsRows);
+  const analysis = computeRecordsOverlapAnalysis(recordsRows);
+  recordsOverlapMap = analysis.errors;
+  recordsMergedOverlapMap = analysis.merged;
+  recordsPaidApartOverlapMap = analysis.paidApart;
+}
+
+function renderRecordPaidApartBadge(row) {
+  const others = recordsPaidApartOverlapMap.get(String(row?.id));
+  if (!others?.length) return "";
+  const detalle = others
+    .map((other) => `${formatRecordTimeRange(other)} · ${other.tipo_hora || ""} · ${other.instalacion_siglas || other.instalacion || "otro turno"}`)
+    .join(" · ");
+  const title =
+    `Coincide con ${detalle} (mismo puesto). Un turno es REG y el otro HCOMP: la nómina paga las ` +
+    `complementarias aparte, además del turno, y se factura cada registro entero.`;
+  return ` <span class="record-paid-apart-badge" title="${escapeHtml(title)}">&#65291; Se paga aparte (HCOMP)</span>`;
+}
+
+function getRecordMergedOverlapInfo(row) {
+  const info = recordsMergedOverlapMap.get(String(row?.id));
+  if (!info) return null;
+  const detalle = info.others
+    .map((other) => `${formatRecordTimeRange(other)} · ${other.instalacion_siglas || other.instalacion || "otro turno"}`)
+    .join(" · ");
+  const union = `${formatRecordMinutes(info.unionStart)}-${formatRecordMinutes(info.unionEnd)}`;
+  return {
+    title:
+      `Horario compartido con ${detalle} (mismo puesto y tipo de hora). ` +
+      `Se factura cada registro entero (${formatRecordHours(info.sumHours)} h), pero la nómina paga ` +
+      `una sola vez el horario común: ${union} = ${formatRecordHours(info.unionHours)} h.`,
+  };
+}
+
+function renderRecordMergedOverlapBadge(row) {
+  const info = getRecordMergedOverlapInfo(row);
+  if (!info) return "";
+  return ` <span class="record-merged-badge" title="${escapeHtml(info.title)}">&#10697; Se paga una vez</span>`;
 }
 
 function getRecordOverlapInfo(row) {
