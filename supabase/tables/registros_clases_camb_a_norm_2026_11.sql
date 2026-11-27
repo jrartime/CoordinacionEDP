@@ -1,0 +1,30 @@
+-- 27/11/2026 — Clases de Monitorado Deportivo de noviembre de 2026 que estaban
+-- marcadas CAMB para que no se pagaran y que, por eso, tampoco se facturaban.
+-- Son clases dentro del turno general de la misma persona (mismo puesto, tipo
+-- de hora y empresa), sin sustituto. Se pasaron a NORM con sus horas: la
+-- facturacion las cobra enteras y la nomina paga una sola vez el horario comun
+-- (fusion de solapes de calcular_nomina_devengos). Ver CLAUDE.md, "Horario
+-- compartido no es solape".
+-- Personas: Alejandro Morato Cecchini (35), Juan Bermejo Iza (29), Hugo Prieto
+-- Fernandez (12), Borja Villanueva Garcia (11) y Alvaro Rodriguez Avello (1),
+-- mas las 8 de los viernes de Alvaro pasadas antes (722161, 722164, 722167,
+-- 722170, 722186, 722189, 722192, 722195).
+-- Las nominas de noviembre de los cinco ya estaban emitidas y no cambian.
+--
+-- Para DESHACER (vuelve a CAMB, sin horas ni facturacion):
+--
+-- update coordinacion.registros
+-- set situacion_id = (select id from coordinacion.situaciones where situacion = 'CAMB'),
+--     horas = null, horas_nocturnas = null, facturar = false, abonar = false
+-- where id in (
+--   722161,722164,722167,722170,722186,722189,722192,722195,
+--   726429,722441,722076,726405,722097,723091,726415,726417,722085,726425,
+--   723365,726403,722440,723090,727811,727812,726412,726414,722084,726423,
+--   723364,726401,722439,722073,722094,726399,726431,726432,726433,726430,
+--   723089,723363,726421,726409,726411,722083,722438,726397,723088,723362,
+--   726419,726406,726408,722082,722437,726373,726395,722070,722091,725079,
+--   723087,723361,725089,725091,725099,722081,722436,725077,722080,723086,
+--   725086,725088,725097,723360,722435,724691,724692,724693,725075,722067,
+--   722088,725073,722079,723085,723359,725083,725085,725095,722434,725071,
+--   722078,723084,723358,725080,725082,725093,722433,725069
+-- );
