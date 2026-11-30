@@ -1452,8 +1452,162 @@ textarea {
 }
 
 /* Calendario e Historial laboral, a la derecha; las bajas quedan a la izquierda. */
-.records-ausencia-chip.is-derecha {
+/* Paneles integrados de Registros (Asignación masiva / Sustituciones), entre
+   la barra y la tabla. Se abren con su botón de la barra, uno a la vez. */
+.records-inline-panel {
+  margin: 6px 0 10px;
+  padding: 6px 10px 10px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: #f8fafc;
+}
+
+.records-inline-panel.hidden {
+  display: none;
+}
+
+.records-inline-panel-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  color: var(--muted);
+  font-size: 0.78rem;
+}
+
+.records-inline-panel .activities-bulk-assignment-panel {
+  min-width: 0;
+  margin-top: 4px;
+}
+
+.records-inline-panel-close {
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  font-size: 1.1rem;
+  line-height: 1;
+  padding: 0 4px;
+  cursor: pointer;
+}
+
+.records-inline-panel-close:hover {
+  color: var(--text);
+}
+
+/* Resto de pestañas: los desplegables con data-inline-panel se abren con un
+   boton (initInlinePanelZones) y pierden la cabecera plegable. */
+details.programming-panel-zone[data-inline-panel] > summary {
+  display: none;
+}
+
+details.programming-panel-zone[data-inline-panel][open] {
+  margin: 6px 0 10px;
+  padding: 6px 10px 10px;
+  /* El panel conserva su ancho minimo; en pantallas estrechas se desplaza en
+     lateral en vez de apretar los botones. */
+  overflow-x: auto;
+}
+
+.inline-panel-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  color: var(--muted);
+  font-size: 0.78rem;
+}
+
+.inline-panel-head > strong {
+  font-weight: 700;
+}
+
+.inline-panel-close {
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  font-size: 1.1rem;
+  line-height: 1;
+  padding: 0 4px;
+  cursor: pointer;
+}
+
+.inline-panel-close:hover {
+  color: var(--text);
+}
+
+details.programming-panel-zone[data-inline-panel] > .activities-bulk-assignment-panel,
+details.programming-panel-zone[data-inline-panel] > .contracts-bulk-assignment-panel {
+  margin-top: 4px;
+}
+
+.inline-panel-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 6px;
+  margin: 4px 0;
+}
+
+.inline-panel-toggle.is-active {
+  border-color: #93c5fd;
+  background: #e0f2fe;
+  color: #075985;
+}
+
+/* El boton Seleccionar de las pestañas con data-auto-select: los ticks salen
+   solos al abrir el panel. */
+.inline-panel-auto-select {
+  display: none !important;
+}
+
+/* Sin el boton Seleccionar, la rejilla ya no reserva su columna inicial. */
+#historial-bulk-zone[data-auto-select] .activities-bulk-assignment-panel,
+#activities-bulk-zone[data-auto-select] .activities-bulk-assignment-panel {
+  grid-template-columns:
+    minmax(140px, 1fr)
+    minmax(125px, 0.85fr)
+    minmax(125px, 0.85fr)
+    auto
+    auto
+    auto
+    auto;
+}
+
+#candidates-bulk-zone[data-auto-select] .activities-bulk-assignment-panel {
+  grid-template-columns:
+    minmax(140px, 0.7fr)
+    minmax(220px, 1.3fr)
+    auto
+    auto
+    auto;
+}
+
+/* Explicacion y condiciones en el panel lateral de Sustituciones. */
+.records-bulk-substitution-help {
+  margin: 0 0 6px;
+  color: var(--muted);
+  font-size: 0.76rem;
+  line-height: 1.4;
+}
+
+.records-bulk-substitution-conditions {
+  padding-left: 18px;
+}
+
+.records-bulk-substitution-conditions li + li {
+  margin-top: 2px;
+}
+
+/* Boton de la barra con su panel abierto. */
+.records-actions-column .results-actions > button.is-active {
+  border-color: #93c5fd;
+  background: #e0f2fe;
+  color: #075985;
+}
+
+.records-ausencias-right {
+  display: inline-flex;
+  gap: 4px;
   margin-left: auto;
+  white-space: nowrap;
 }
 
 /* Columna central: contador de horas del periodo y debajo la bolsa de horas,
@@ -2258,7 +2412,6 @@ button.records-ausencia-chip:hover {
    patrón (Registros, Historial, Control, Actividades) para no afectar a
    otros usos de la misma clase, como el panel de Sustituciones de Registros,
    que solo tiene un botón y no sigue este orden. */
-#records-bulk-zone .activities-bulk-assignment-panel,
 #historial-bulk-zone .activities-bulk-assignment-panel,
 #control-bulk-zone .activities-bulk-assignment-panel,
 #activities-bulk-zone .activities-bulk-assignment-panel {
@@ -2267,6 +2420,19 @@ button.records-ausencia-chip:hover {
     minmax(140px, 1fr)
     minmax(125px, 0.85fr)
     minmax(125px, 0.85fr)
+    auto
+    auto
+    auto;
+}
+
+/* Registros ya no tiene boton Seleccionar (los ticks salen al abrir el panel):
+   Campo/Valor actual/Nuevo valor y luego Aplicar/Limpiar campos/Borrar. */
+#records-bulk-zone .activities-bulk-assignment-panel {
+  grid-template-columns:
+    minmax(140px, 1fr)
+    minmax(125px, 0.85fr)
+    minmax(125px, 0.85fr)
+    auto
     auto
     auto
     auto;
@@ -4391,8 +4557,26 @@ button.tag-chip.warm-button:hover {
   cursor: help;
 }
 
-.records-period-summary-item.records-period-summary-pay {
-  color: #075985;
+/* Gestión, «Horas de registros»: contador compacto como el de Registros
+   (horas por tipo de hora, Total y teóricas) y tabla con letra pequeña. */
+.gestion-horas-counter {
+  margin-inline: 0;
+}
+
+#gestion-pivot-table th,
+#gestion-pivot-table td {
+  padding: 2px 6px;
+  font-size: 0.7rem;
+  line-height: 1.2;
+}
+
+/* Entre parentesis, lo registrado (lo que se factura) cuando el horario
+   compartido hace que se pague menos. */
+.records-period-summary-billed {
+  color: var(--muted);
+}
+
+.records-period-summary-item[title] {
   cursor: help;
 }
 
@@ -7433,14 +7617,9 @@ details[open] > .gestion-collapsible-header::before {
 }
 
 /* Opciones que alteran el cálculo de la nómina (no son filtros de datos).
-   Dos columnas: los selectores de cálculo a la izquierda -- que son estrechos
-   y no necesitan más -- y la nómina manual a su derecha, ocupando el alto de
-   las dos filas de la izquierda. */
+   Una sola fila fija con las opciones y el botón «Nómina personalizada», que
+   despliega debajo la nómina manual y los complementos añadidos a mano. */
 .gestion-calc-options {
-  display: grid;
-  grid-template-columns: minmax(170px, 210px) minmax(0, 1fr) minmax(200px, 260px);
-  gap: 6px 18px;
-  align-items: start;
   margin: 4px 0 12px;
   padding: 10px 12px;
   border: 1px solid var(--line);
@@ -7448,20 +7627,61 @@ details[open] > .gestion-collapsible-header::before {
   background: #f8fafc;
 }
 
+.gestion-calc-options-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 6px 14px;
+}
+
 .gestion-calc-options-label {
-  grid-column: 1;
-  grid-row: 1;
+  align-self: center;
   font-size: 0.78rem;
   font-weight: 700;
   color: var(--muted);
 }
 
 .gestion-calc-options-controls {
-  grid-column: 1;
-  grid-row: 2;
-  display: grid;
-  gap: 5px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 6px 14px;
 }
+
+.gestion-calc-options-controls .filter-field {
+  width: 190px;
+}
+
+.gestion-calc-options-controls .gestion-calc-check {
+  min-height: 28px;
+}
+
+/* Activa: hay nómina manual o complementos añadidos, aunque el panel esté
+   cerrado, para que no pase desapercibido que la nómina no es la del motor. */
+.gestion-personalizada-toggle.has-custom {
+  border-color: #f59e0b;
+  background: #fef3c7;
+  color: #92400e;
+}
+
+.gestion-personalizada-toggle.is-active {
+  border-color: #93c5fd;
+  background: #e0f2fe;
+  color: #075985;
+}
+
+.gestion-personalizada-panel {
+  margin-top: 10px;
+  padding-top: 6px;
+  border-top: 1px solid var(--line);
+}
+
+.gestion-personalizada-panel.hidden {
+  display: none;
+}
+
+/* Panel de una sola columna: la nómina manual con sus campos a la derecha
+   del tick y, debajo, «Añadir complemento» en una línea. */
 
 .gestion-calc-options .filter-field {
   min-width: 0;
@@ -7507,10 +7727,16 @@ details[open] > .gestion-collapsible-header::before {
 /* Segunda columna del bloque, separada con una línea vertical en vez de la
    horizontal que llevaba cuando iba debajo a todo el ancho. */
 .gestion-manual {
-  grid-column: 2;
-  grid-row: 1 / span 2;
-  border-left: 1px solid var(--line);
-  padding-left: 18px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 8px 16px;
+  min-width: 0;
+  margin-top: 4px;
+}
+
+.gestion-manual .gestion-manual-switch {
+  min-height: 28px;
 }
 
 .gestion-manual-switch {
@@ -7536,7 +7762,10 @@ details[open] > .gestion-collapsible-header::before {
   flex-wrap: wrap;
   align-items: flex-start;
   gap: 12px;
-  margin-top: 8px;
+}
+
+.gestion-manual-controles.hidden {
+  display: none;
 }
 
 .gestion-manual-importe {
@@ -7617,27 +7846,36 @@ details[open] > .gestion-collapsible-header::before {
   margin: 1px 0;
 }
 
-/* --- Tercera columna: complementos añadidos a mano a esta nómina --- */
+/* --- Complementos añadidos a mano a esta nómina: una sola línea --- */
 .gestion-extra {
-  grid-column: 3;
-  grid-row: 1 / span 2;
-  border-left: 1px solid var(--line);
-  padding-left: 18px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 6px 14px;
+  margin-top: 10px;
+  padding-top: 8px;
+  border-top: 1px solid var(--line);
 }
 
 .gestion-extra-label {
-  display: block;
+  align-self: center;
   font-size: 0.78rem;
   font-weight: 700;
   color: var(--muted);
-  margin-bottom: 6px;
 }
 
 .gestion-extra-form {
-  display: grid;
-  grid-template-columns: 1fr 90px;
-  gap: 5px 8px;
-  align-items: end;
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+}
+
+.gestion-extra-form .filter-field:first-child {
+  width: 240px;
+}
+
+.gestion-extra-form .filter-field:nth-child(2) {
+  width: 100px;
 }
 
 .gestion-extra-form .filter-field {
@@ -7657,18 +7895,17 @@ details[open] > .gestion-collapsible-header::before {
 }
 
 .gestion-extra-form .secondary-button {
-  grid-column: 1 / -1;
-  justify-self: start;
   padding: 4px 12px;
   font-size: 0.74rem;
 }
 
 .gestion-extra-lista {
   list-style: none;
-  margin: 8px 0 0;
+  margin: 0;
   padding: 0;
-  display: grid;
-  gap: 3px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 6px;
 }
 
 .gestion-extra-item {

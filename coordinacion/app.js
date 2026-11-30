@@ -1424,7 +1424,9 @@ const recordBolsaCancelButton = document.querySelector("#record-bolsa-cancel-but
 const recordsBolsaSaldoChip = document.querySelector("#records-bolsa-saldo");
 const recordBolsaExisting = document.querySelector("#record-bolsa-existing");
 const recordBolsaExistingList = document.querySelector("#record-bolsa-existing-list");
-const recordsBulkSubstitutionButton = document.querySelector("#records-bulk-substitution-button");
+// El boton Sustituciones de la barra abre directamente el panel lateral
+// (antes habia un desplegable con un boton "Preparar sustituciones").
+const recordsBulkSubstitutionButton = document.querySelector("#records-substitution-toggle");
 const recordsBulkSubstitutionPanel = document.querySelector("#records-bulk-substitution-panel");
 const recordsBulkSubstitutionOverlay = document.querySelector("#records-bulk-substitution-overlay");
 const recordsBulkSubstitutionInfo = document.querySelector("#records-bulk-substitution-info");
@@ -16345,20 +16347,34 @@ function formatRecordHours(value) {
   return n.toLocaleString("es-ES", { minimumFractionDigits: 0, maximumFractionDigits: 2 });
 }
 
+// Contadores del periodo. Cada valor es lo que se PAGA (horario compartido
+// contado una vez, como la nomina) y, si difiere, entre parentesis lo
+// registrado, que es lo que se factura: "Horas 180,5 (194,5)". Mismo reparto
+// que el Informe individual (effectiveHours de computeRecordsOverlapAnalysis).
 function getRecordsPeriodTotals(rows) {
-  const totals = { horas: 0, hc: 0, hfest: 0, hmon: 0, pnr: 0, noct: 0 };
-  rows.forEach((row) => addRecordReportHours(totals, row));
-  totals.total = totals.horas + totals.hc + totals.hfest + totals.hmon + totals.pnr;
-  // Horario compartido (clase dentro de un turno del mismo puesto y tipo de
-  // hora): los contadores cuentan cada registro entero, como la factura; la
-  // nomina paga una vez el tramo comun. Ver computeRecordsOverlapAnalysis.
-  totals.compartidas = computeRecordsOverlapAnalysis(rows).duplicatedHours;
-  totals.aPagar = Math.max(totals.total - totals.compartidas, 0);
-  return totals;
+  const empty = () => ({ horas: 0, hc: 0, hfest: 0, hmon: 0, pnr: 0, noct: 0 });
+  const registradas = empty();
+  const pagadas = empty();
+  const analysis = computeRecordsOverlapAnalysis(rows);
+  rows.forEach((row) => {
+    addRecordReportHours(registradas, row);
+    const info = analysis.merged.get(String(row.id));
+    addRecordReportHours(pagadas, info && info.effectiveHours != null ? { ...row, horas: info.effectiveHours } : row);
+  });
+  registradas.total = registradas.horas + registradas.hc + registradas.hfest + registradas.hmon + registradas.pnr;
+  pagadas.total = pagadas.horas + pagadas.hc + pagadas.hfest + pagadas.hmon + pagadas.pnr;
+  return { pagadas, registradas, compartidas: analysis.duplicatedHours };
 }
 
 function renderRecordsPeriodTotals(totals) {
   if (!recordsPeriodSummaryValues) return;
+  recordsPeriodSummaryValues.innerHTML = buildPeriodTotalsValuesHtml(totals);
+}
+
+// HTML de los valores del contador del periodo (Horas/HC/HFest/HMon/PNR/Noct/
+// Total, lo pagado y lo registrado entre paréntesis). Lo comparten Registros y
+// el bloque «Horas de registros» de Gestión. Un valor null se pinta «—».
+function buildPeriodTotalsValuesHtml(totals) {
   const fields = [
     ["Horas", "horas"],
     ["HC", "hc"],
@@ -16368,21 +16384,27 @@ function renderRecordsPeriodTotals(totals) {
     ["Noct", "noct"],
     ["Total", "total"],
   ];
-  recordsPeriodSummaryValues.innerHTML = fields
-    .map(
-      ([label, key]) =>
-        `<span class="records-period-summary-item">${label} <strong>${escapeHtml(
-          formatRecordHours(totals[key])
-        )}</strong></span>`
-    )
-    .join("") +
-    (totals.compartidas
-      ? `<span class="records-period-summary-item records-period-summary-pay" title="${escapeHtml(
-          `Hay clases dentro de un turno del mismo puesto y tipo de hora (${formatRecordHours(
-            totals.compartidas
-          )} h de horario compartido). El Total las cuenta enteras, como la factura; la nómina paga una sola vez el tramo común.`
-        )}">A pagar <strong>${escapeHtml(formatRecordHours(totals.aPagar))}</strong></span>`
-      : "");
+  const title = totals.compartidas
+    ? ` title="${escapeHtml(
+        `Hay clases dentro de un turno del mismo puesto y tipo de hora: ${formatRecordHours(
+          totals.compartidas
+        )} h de horario compartido. Fuera del paréntesis, lo que se paga (el horario común una sola vez); ` +
+          `entre paréntesis, lo registrado, que es lo que se factura.`
+      )}"`
+    : "";
+  return fields
+    .map(([label, key]) => {
+      const pagado = totals.pagadas[key];
+      const registrado = totals.registradas[key];
+      if (pagado == null) {
+        return `<span class="records-period-summary-item">${label} <strong>—</strong></span>`;
+      }
+      const distinto = Math.abs(pagado - registrado) > 0.001;
+      return `<span class="records-period-summary-item"${distinto ? title : ""}>${label} <strong>${escapeHtml(
+        formatRecordHours(pagado)
+      )}</strong>${distinto ? ` <span class="records-period-summary-billed">(${escapeHtml(formatRecordHours(registrado))})</span>` : ""}</span>`;
+    })
+    .join("");
 }
 
 async function updateRecordsPeriodSummary() {
@@ -16597,16 +16619,19 @@ async function updateRecordsAusenciasSummary() {
     { clase: "is-calendario is-derecha", texto: "📅 Calendario", titulo: "Ver todas sus bajas y permisos en un calendario", inicio: "" },
     { clase: "is-calendario", texto: "📋 Historial laboral", titulo: "Ver el historial laboral de esta persona", accion: "historial" },
   ];
-  recordsAusenciasSummary.innerHTML = todos
-    .map(
-      (chip) =>
-        `<button type="button" class="records-ausencia-chip ${chip.clase}" ${
-          chip.accion === "historial"
-            ? 'data-records-historial="1"'
-            : `data-ausencia-focus="${escapeHtml(chip.inicio || "")}"`
-        } title="${escapeHtml(chip.titulo || chip.texto)}">${escapeHtml(chip.texto)}</button>`
-    )
-    .join("");
+  const renderChip = (chip) =>
+    `<button type="button" class="records-ausencia-chip ${chip.clase}" ${
+      chip.accion === "historial"
+        ? 'data-records-historial="1"'
+        : `data-ausencia-focus="${escapeHtml(chip.inicio || "")}"`
+    } title="${escapeHtml(chip.titulo || chip.texto)}">${escapeHtml(chip.texto)}</button>`;
+  // Calendario e Historial laboral van juntos en un grupo alineado a la
+  // derecha, para que no se separen si las etiquetas de bajas hacen saltar línea.
+  const izquierda = todos.filter((chip) => !chip.clase.includes("is-derecha") && chip.accion !== "historial");
+  const derecha = todos.filter((chip) => chip.clase.includes("is-derecha") || chip.accion === "historial");
+  recordsAusenciasSummary.innerHTML =
+    izquierda.map(renderChip).join("") +
+    `<span class="records-ausencias-right">${derecha.map(renderChip).join("")}</span>`;
   recordsAusenciasSummary.classList.remove("hidden");
 }
 
@@ -18100,7 +18125,13 @@ function addRecordReportHours(target, row) {
   const noct = Number(row.horas_nocturnas) || 0;
 
   if (tipo.includes("pnr")) {
-    target.pnr += horas;
+    // Permiso no retribuido: como en la nómina (nomina_calculo.sql, jornada =
+    // REG + PNR y luego «Descuento por absentismo»), esas horas cuentan en
+    // Horas y se restan en PNR, que sale en negativo. Así el Total queda en
+    // las horas realmente trabajadas (30/11/2026; antes PNR iba en positivo y
+    // el Total lo sumaba como si se hubiera trabajado).
+    target.horas += horas;
+    target.pnr -= horas;
   } else if (tipo.includes("fest") || tipo.includes("ftrab")) {
     target.hfest += horas;
   } else if (tipo.includes("mont") || tipo.includes("hmon")) {
@@ -18738,10 +18769,30 @@ async function exportRecordsCompactReportPdf(previewRows = null) {
 // horario), este exige una sola persona filtrada y muestra el desglose dia a dia con
 // hora de inicio/fin y tipo de hora, pensado para entregar a la propia persona.
 function buildPersonReportData(rows) {
-  const sorted = [...rows].sort((a, b) => {
+  const sortedRaw = [...rows].sort((a, b) => {
     const fechaCmp = String(a.fecha || "").localeCompare(String(b.fecha || ""));
     if (fechaCmp !== 0) return fechaCmp;
     return String(a.hora_inicio || "").localeCompare(String(b.hora_inicio || ""));
+  });
+
+  // Horario compartido (clase dentro de un turno general, mismo puesto y tipo
+  // de hora): la persona lo trabaja una vez y la nomina lo paga una vez, asi
+  // que el informe tambien lo cuenta una vez. El turno mas largo conserva sus
+  // horas y la clase solo aporta lo que cae fuera de el (effectiveHours en
+  // computeRecordsOverlapAnalysis). La factura sigue cobrando cada registro.
+  const overlap = computeRecordsOverlapAnalysis(rows);
+  // PNR (permiso no retribuido) no suma al total trabajado: en el resumen
+  // cuenta en Horas y se resta en PNR (addRecordReportHours), así que en las
+  // horas diarias y en el total del informe no entra.
+  const esPnr = (row) => normalizeSearchText(row.tipo_hora || "").includes("pnr");
+  let horasRegistradas = 0;
+  const sorted = sortedRaw.map((row) => {
+    if (!esPnr(row)) horasRegistradas += Number(row.horas) || 0;
+    const info = overlap.merged.get(String(row.id));
+    if (!info || info.effectiveHours == null) return row;
+    // El * del detalle va solo en las filas recortadas, no en el turno que
+    // queda entero.
+    return { ...row, horas: info.effectiveHours, _compartida: info.effectiveHours < (Number(row.horas) || 0) };
   });
 
   const dailyMap = new Map();
@@ -18756,8 +18807,9 @@ function buildPersonReportData(rows) {
     const puesto = String(row.puesto || "").trim() || "Sin puesto";
     const tipoHora = String(row.tipo_hora || "").trim() || "Sin tipo";
 
-    dailyMap.set(fecha, (dailyMap.get(fecha) || 0) + horas);
-    totalHoras += horas;
+    const trabajadas = esPnr(row) ? 0 : horas;
+    dailyMap.set(fecha, (dailyMap.get(fecha) || 0) + trabajadas);
+    totalHoras += trabajadas;
     bolsaEntrada += Number(row.bolsa_entrada) || 0;
     bolsaSalida += Number(row.bolsa_salida) || 0;
 
@@ -18767,6 +18819,7 @@ function buildPersonReportData(rows) {
       horaInicio: String(row.hora_inicio || "").slice(0, 5),
       horaFin: String(row.hora_fin || "").slice(0, 5),
       horas,
+      compartida: Boolean(row._compartida),
       tipoHora,
       situacion: String(row.situacion || "").trim() || "-",
     });
@@ -18802,6 +18855,11 @@ function buildPersonReportData(rows) {
     const situacion = day.situaciones.get(row.situacion) || new Map();
     situacion.set(row.tipoHora, (situacion.get(row.tipoHora) || 0) + row.horas);
     day.situaciones.set(row.situacion, situacion);
+    // El PNR se ve en su fila (tipo de hora PNR) pero no suma al total del día.
+    if (normalizeSearchText(row.tipoHora).includes("pnr")) {
+      breakdownMap.set(row.fecha, day);
+      continue;
+    }
     day.horas += row.horas;
     breakdownMap.set(row.fecha, day);
   }
@@ -18816,16 +18874,12 @@ function buildPersonReportData(rows) {
       })),
     }));
 
-  // Horario compartido (clase dentro de un turno general, mismo puesto y tipo
-  // de hora): cada registro cuenta entero aqui y en la factura, pero la nomina
-  // paga una vez el tramo comun. Ver computeRecordsOverlapAnalysis.
-  const overlap = computeRecordsOverlapAnalysis(sorted);
   const horasCompartidas = overlap.duplicatedHours;
 
   return {
     personName: String(sorted[0]?.personal || "").trim() || "Sin personal",
     horasCompartidas,
-    horasPagar: Math.max(totalHoras - horasCompartidas, 0),
+    horasRegistradas,
     daily: Array.from(dailyMap.entries())
       .map(([fecha, horas]) => ({ fecha, horas }))
       .sort((a, b) => a.fecha.localeCompare(b.fecha)),
@@ -18891,6 +18945,17 @@ function renderRecordsPersonReportWeekdayMarker(fecha) {
   `;
 }
 
+function formatPersonReportDetailHours(row) {
+  return `${formatRecordHours(row.horas)}${row.compartida ? " *" : ""}`;
+}
+
+function personReportSharedNote(data) {
+  return (
+    `* Horario compartido: clases dentro de otro turno del mismo puesto. Se cuentan una sola vez ` +
+    `(${formatRecordHours(data.horasCompartidas)} h repetidas; registradas ${formatRecordHours(data.horasRegistradas)} h).`
+  );
+}
+
 function renderPersonReportPreview(data, range) {
   if (recordsPersonReportSummary) {
     const bolsaParts = [];
@@ -18899,7 +18964,9 @@ function renderPersonReportPreview(data, range) {
     recordsPersonReportSummary.textContent =
       `${data.personName} · ${formatDisplayDate(range.from) || "-"} - ${formatDisplayDate(range.to) || "-"} · ` +
       `${formatRecordHours(data.totalHoras)} h en ${data.daily.length} ${data.daily.length === 1 ? "día" : "días"}` +
-      (data.horasCompartidas ? ` · nómina paga ${formatRecordHours(data.horasPagar)} h (horario compartido)` : "") +
+      (data.horasCompartidas
+        ? ` · horario compartido contado una vez (registradas ${formatRecordHours(data.horasRegistradas)} h)`
+        : "") +
       (bolsaParts.length ? ` · ${bolsaParts.join(" · ")}` : "");
   }
   if (!recordsPersonReportContent) {
@@ -18952,7 +19019,9 @@ function renderPersonReportPreview(data, range) {
           <td>${escapeHtml(row.puesto)}</td>
           <td>${escapeHtml(row.horaInicio)}</td>
           <td>${escapeHtml(row.horaFin)}</td>
-          <td class="numeric-cell">${escapeHtml(formatRecordHours(row.horas))}</td>
+          <td class="numeric-cell"${
+            row.compartida ? ' title="Horario compartido con otro turno: solo cuenta lo que queda fuera de él."' : ""
+          }>${escapeHtml(formatPersonReportDetailHours(row))}</td>
           <td>${escapeHtml(row.tipoHora)}</td>
           <td>${escapeHtml(row.situacion)}</td>
         </tr>
@@ -18991,9 +19060,7 @@ function renderPersonReportPreview(data, range) {
           <tfoot>
             <tr><td colspan="5">Total</td><td class="numeric-cell">${escapeHtml(formatRecordHours(data.totalHoras))}</td></tr>
             ${
-              data.horasCompartidas
-                ? `<tr title="Hay registros con horario compartido (una clase dentro de un turno general, mismo puesto y tipo de hora): se facturan enteros, pero la nómina paga una sola vez el tramo común."><td colspan="5">A pagar en nómina (sin repetir horario compartido)</td><td class="numeric-cell">${escapeHtml(formatRecordHours(data.horasPagar))}</td></tr>`
-                : ""
+              ""
             }
           </tfoot>
         </table>
@@ -19008,6 +19075,11 @@ function renderPersonReportPreview(data, range) {
           : ""
       }
     </section>
+    ${
+      data.horasCompartidas
+        ? `<p class="records-report-preview-bolsa-note">${escapeHtml(personReportSharedNote(data))}</p>`
+        : ""
+    }
     <section class="records-person-report-section">
       <div class="records-person-report-section-head"><h3>Detalle</h3>${copyButton("detail")}</div>
       <div class="records-person-report-table-wrap">
@@ -19127,7 +19199,7 @@ function exportRecordsPersonReportCsv() {
         row.puesto,
         row.horaInicio,
         row.horaFin,
-        formatRecordHours(row.horas),
+        formatPersonReportDetailHours(row),
         row.tipoHora,
         row.situacion,
       ]
@@ -19137,8 +19209,9 @@ function exportRecordsPersonReportCsv() {
   ];
   if (data.horasCompartidas) {
     lines.push("");
-    lines.push(["Total registrado", formatRecordHours(data.totalHoras)].map(toCsvValue).join(","));
-    lines.push(["A pagar en nómina (horario compartido)", formatRecordHours(data.horasPagar)].map(toCsvValue).join(","));
+    lines.push(["Total (horario compartido una vez)", formatRecordHours(data.totalHoras)].map(toCsvValue).join(","));
+    lines.push(["Registradas", formatRecordHours(data.horasRegistradas)].map(toCsvValue).join(","));
+    lines.push([personReportSharedNote(data)].map(toCsvValue).join(","));
   }
   if (data.bolsaEntrada || data.bolsaSalida) {
     lines.push("");
@@ -19177,7 +19250,7 @@ async function exportRecordsPersonReportPdf() {
     doc.setFontSize(9);
     doc.text(
       `Periodo: ${formatDisplayDate(range.from) || "-"} - ${formatDisplayDate(range.to) || "-"}   Total: ${formatRecordHours(data.totalHoras)} h` +
-        (data.horasCompartidas ? `   A pagar en nómina: ${formatRecordHours(data.horasPagar)} h (horario compartido)` : ""),
+        (data.horasCompartidas ? `   (registradas ${formatRecordHours(data.horasRegistradas)} h; horario compartido una vez)` : ""),
       margin,
       31
     );
@@ -19210,9 +19283,6 @@ async function exportRecordsPersonReportPdf() {
       rows: [
         ...flattenPersonReportBreakdown(data),
         { dia: "", fecha: "Total", situacion: "", tipoHora: "", horas: "", totalDia: formatRecordHours(data.totalHoras), _seccion: "total" },
-        ...(data.horasCompartidas
-          ? [{ dia: "", fecha: "A pagar en nómina", situacion: "(horario compartido)", tipoHora: "", horas: "", totalDia: formatRecordHours(data.horasPagar), _seccion: "total" }]
-          : []),
       ],
     });
     y += 8;
@@ -19235,11 +19305,22 @@ async function exportRecordsPersonReportPdf() {
         puesto: row.puesto,
         horaInicio: row.horaInicio,
         horaFin: row.horaFin,
-        horas: formatRecordHours(row.horas),
+        horas: formatPersonReportDetailHours(row),
         tipoHora: row.tipoHora,
         situacion: row.situacion,
       })),
     });
+    if (data.horasCompartidas) {
+      doc.setFont("helvetica", "normal");
+      doc.setFontSize(8);
+      const noteLines = doc.splitTextToSize(personReportSharedNote(data), pageWidth - margin * 2);
+      if (y + 4 + noteLines.length * 4 > pageHeight - bottomMargin) {
+        doc.addPage();
+        y = margin;
+      }
+      doc.text(noteLines, margin, y + 4);
+      y += noteLines.length * 4 + 2;
+    }
     y += 8;
 
     sectionTitle("Resumen");
@@ -19452,7 +19533,7 @@ function drawRecordsPersonReportImage(data, range, only = null) {
     puesto: row.puesto,
     inicio: row.horaInicio || "-",
     fin: row.horaFin || "-",
-    horas: formatRecordHours(row.horas),
+    horas: formatPersonReportDetailHours(row),
     tipoHora: row.tipoHora,
     situacion: row.situacion,
   }));
@@ -19510,7 +19591,7 @@ function drawRecordsPersonReportImage(data, range, only = null) {
     columns: dailyColumns,
     rowLayouts: dailyLayouts,
     totalLabel: data.horasCompartidas
-      ? `Total (a pagar en nómina: ${formatRecordHours(data.horasPagar)} h, horario compartido)`
+      ? `Total (horario compartido una vez; registradas ${formatRecordHours(data.horasRegistradas)} h)`
       : "Total",
     totalValue: formatRecordHours(data.totalHoras),
     valueColumnKey: "totalDia",
@@ -19768,6 +19849,31 @@ const RECORD_BULK_FIELDS = {
 };
 
 const recordsBulkZone = document.querySelector("#records-bulk-zone");
+
+// Panel integrado de la barra de Registros (Asignación masiva): antes era un
+// <details> encima de la tabla; ahora lo abre su botón y va entre la barra y
+// la tabla. id = null lo cierra. Abrirlo muestra los ticks de seleccion y
+// cerrarlo los quita: ya no hay boton Seleccionar (Aplicar y Borrar solo
+// actuan sobre filas marcadas, asi que sin ticks el panel no servia de nada).
+const RECORDS_INLINE_PANELS = [["records-bulk-zone", "records-bulk-toggle"]];
+
+function toggleRecordsInlinePanel(id) {
+  for (const [panelId, buttonId] of RECORDS_INLINE_PANELS) {
+    const panel = document.getElementById(panelId);
+    const button = document.getElementById(buttonId);
+    if (!panel) continue;
+    const open = panelId === id && panel.classList.contains("hidden");
+    panel.classList.toggle("hidden", !open);
+    button?.classList.toggle("is-active", open);
+    button?.setAttribute("aria-expanded", String(open));
+    if (panelId !== "records-bulk-zone") continue;
+    if (open && !recordsSelectionMode) {
+      enableRecordsBulkSelection({ quiet: true });
+    } else if (!open && recordsSelectionMode) {
+      clearRecordsBulkSelection();
+    }
+  }
+}
 const recordsBulkFieldSelect = document.querySelector("#records-bulk-field");
 const recordsBulkCurrentValueInput = document.querySelector("#records-bulk-current-value");
 const recordsBulkCurrentSelect = document.querySelector("#records-bulk-current-select");
@@ -20107,18 +20213,127 @@ function syncRecordsSelectAllCheckbox() {
 function pruneSelectedRecordIdsToLoadedRows() {
   const loadedIds = new Set(recordsRows.map((row) => String(row.id)));
   selectedRecordIds = new Set(Array.from(selectedRecordIds).filter((id) => loadedIds.has(id)));
-  if (!selectedRecordIds.size) {
+  if (!selectedRecordIds.size && !isRecordsBulkPanelOpen()) {
     recordsSelectionMode = false;
   }
   updateRecordsBulkSelectionUi();
 }
 
-function enableRecordsBulkSelection() {
+function enableRecordsBulkSelection({ quiet = false } = {}) {
   recordsSelectionMode = true;
   selectedRecordIds.clear();
   updateRecordsBulkSelectionUi();
   renderRecordsTable();
-  setStatus("Marca con el tick los registros sobre los que quieres actuar.", "success");
+  if (!quiet) setStatus("Marca con el tick los registros sobre los que quieres actuar.", "success");
+}
+
+// Con el panel de Asignación masiva abierto los ticks se quedan visibles
+// aunque no haya nada marcado (al recargar o tras borrar).
+// --- Paneles integrados en el resto de pestañas ---
+// Mismo diseño que Registros, sin reescribir cada pestaña: los desplegables
+// <details class="programming-panel-zone" data-inline-panel="Etiqueta"> se
+// quedan en su sitio, pero sin cabecera plegable; los abre un boton en la
+// botonera de la pestaña (o en una fila de botones justo encima, si la
+// pestaña no tiene botonera) y llevan titulo y ✕. Se sigue usando el atributo
+// `open` del <details>, asi que los manejadores "toggle" que ya existian
+// (limpiar seleccion al cerrar, recargar origen al abrir) siguen funcionando.
+// Uno abierto a la vez por tarjeta.
+// data-auto-select="#boton": la pestaña solo aplica/borra sobre filas
+// marcadas, asi que al abrir se activan los ticks pulsando ese boton y al
+// cerrar se quitan; el boton se oculta. Control personal no lo lleva: alli
+// Aplicar actua sobre todo lo filtrado y Seleccionar es opcional.
+// Estado real de la seleccion de cada pestaña con data-auto-select (la
+// etiqueta del boton no siempre cambia, asi que no sirve para saberlo).
+const INLINE_PANEL_SELECTION_STATE = {
+  "#historial-bulk-select-button": () => historialBulkSelectionMode,
+  "#candidates-bulk-select-button": () => candidatesSelectionMode,
+  "#programming-bulk-select-button": () => programmingSelectionMode === "bulk",
+  "#activities-bulk-select-button": () => Boolean(window.CoordinacionActividades?.isSelectionMode?.()),
+  "#activities-select-records-button": () => Boolean(window.CoordinacionActividades?.isSelectionMode?.()),
+};
+
+function initInlinePanelZones() {
+  const zones = Array.from(document.querySelectorAll("details.programming-panel-zone[data-inline-panel]"));
+  const byContainer = new Map();
+  const selectIsActive = (selector) => Boolean(INLINE_PANEL_SELECTION_STATE[selector]?.());
+
+  const setOpen = (zone, open) => {
+    const button = zone._inlinePanelButton;
+    const selector = zone.dataset.autoSelect;
+    const select = selector ? document.querySelector(selector) : null;
+    if (!open && select && selectIsActive(selector)) select.click();
+    zone.open = open;
+    button?.classList.toggle("is-active", open);
+    button?.setAttribute("aria-expanded", String(open));
+    // Activar los ticks un instante despues: el evento "toggle" del <details>
+    // es asincrono y, al pasar de un panel a otro que comparte seleccion
+    // (Actividades: Asignación masiva / Generación de registros), el
+    // manejador de cierre del anterior apagaria la seleccion recien activada.
+    if (open && select) {
+      setTimeout(() => {
+        if (zone.open && !selectIsActive(selector)) select.click();
+      }, 50);
+    }
+  };
+
+  for (const zone of zones) {
+    const label = zone.dataset.inlinePanel;
+    const container = zone.closest(".card, .private-tab-panel, section") || zone.parentElement;
+    if (!byContainer.has(container)) byContainer.set(container, []);
+    byContainer.get(container).push(zone);
+
+    const select = zone.dataset.autoSelect ? document.querySelector(zone.dataset.autoSelect) : null;
+    if (select) {
+      select.classList.add("inline-panel-auto-select");
+    }
+
+    const head = document.createElement("div");
+    head.className = "inline-panel-head";
+    head.innerHTML = `<strong>${escapeHtml(label)}</strong><button type="button" class="inline-panel-close" aria-label="Cerrar">&times;</button>`;
+    zone.querySelector(":scope > summary")?.after(head);
+    head.querySelector("button").addEventListener("click", () => setOpen(zone, false));
+
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "secondary-button inline-panel-toggle";
+    button.textContent = label;
+    button.setAttribute("aria-expanded", "false");
+    button.addEventListener("click", () => {
+      const willOpen = !zone.open;
+      for (const other of byContainer.get(container)) {
+        if (other !== zone && other.open) setOpen(other, false);
+      }
+      setOpen(zone, willOpen);
+    });
+    zone._inlinePanelButton = button;
+
+    // Las zonas que se muestran u ocultan desde JS (Generación de registros de
+    // Eventos, solo admin) arrastran su boton.
+    const syncHidden = () => {
+      const hidden = zone.classList.contains("hidden");
+      button.classList.toggle("hidden", hidden);
+      if (hidden && zone.open) setOpen(zone, false);
+    };
+    new MutationObserver(syncHidden).observe(zone, { attributes: true, attributeFilter: ["class"] });
+    syncHidden();
+  }
+
+  for (const [container, list] of byContainer) {
+    const buttons = list.map((zone) => zone._inlinePanelButton);
+    const actions = container.querySelector(".results-toolbar .results-actions");
+    if (actions) {
+      actions.prepend(...buttons);
+    } else {
+      const row = document.createElement("div");
+      row.className = "inline-panel-buttons";
+      row.append(...buttons);
+      list[0].before(row);
+    }
+  }
+}
+
+function isRecordsBulkPanelOpen() {
+  return Boolean(recordsBulkZone && !recordsBulkZone.classList.contains("hidden"));
 }
 
 function toggleRecordsBulkSelection() {
@@ -20177,7 +20392,7 @@ async function deleteSelectedBulkRecords() {
       closeRecordDetail(true);
     }
     selectedRecordIds.clear();
-    recordsSelectionMode = false;
+    recordsSelectionMode = isRecordsBulkPanelOpen();
     await loadRecords();
     setStatus(`${count} registro${count !== 1 ? "s" : ""} borrado${count !== 1 ? "s" : ""}.`, "success");
   } catch (error) {
@@ -20228,7 +20443,7 @@ async function applyRecordsBulkAssignment() {
 
   const matches = getRecordsBulkTargetRows();
   if (!matches.length) {
-    setStatus("Pulsa Seleccionar y marca al menos un registro antes de aplicar el cambio.", "error");
+    setStatus("Marca al menos un registro antes de aplicar el cambio.", "error");
     return;
   }
 
@@ -21219,7 +21434,7 @@ function openRecordsBulkBillingRedirectPanel() {
   if (!recordsBulkBillingRedirectPanel || !currentUserIsAccessAdmin) return;
   const targets = getRecordsBulkTargetRows();
   if (!targets.length) {
-    setStatus("Pulsa Seleccionar y marca al menos un registro antes de redirigir su facturación.", "error");
+    setStatus("Marca al menos un registro antes de redirigir su facturación.", "error");
     return;
   }
   populateRecordsBulkBillingRedirectSelects();
@@ -21821,6 +22036,22 @@ function computeRecordsOverlapAnalysis(rows) {
         const unionEnd = islandEnd;
         const sumMinutes = island.reduce((acc, item) => acc + (item.range[1] - item.range[0]), 0);
         duplicatedMinutes += sumMinutes - (unionEnd - unionStart);
+        // Reparto de la union entre las filas para contar cada minuto una vez:
+        // el turno mas largo (el general) se queda entero y cada clase solo
+        // aporta lo que cae fuera de lo ya contado (17:45-18:45 dentro de
+        // 18:00-22:00 -> 0,25 h). La suma de effectiveHours es la union.
+        const covered = new Uint8Array(unionEnd - unionStart);
+        const effective = new Map();
+        for (const item of [...island].sort((a, b) => (b.range[1] - b.range[0]) - (a.range[1] - a.range[0]))) {
+          let minutes = 0;
+          for (let m = item.range[0]; m < item.range[1]; m += 1) {
+            if (!covered[m - unionStart]) {
+              covered[m - unionStart] = 1;
+              minutes += 1;
+            }
+          }
+          effective.set(item, minutes / 60);
+        }
         for (const item of island) {
           merged.set(String(item.row.id), {
             others: island.filter((other) => other !== item).map((other) => other.row),
@@ -21828,6 +22059,7 @@ function computeRecordsOverlapAnalysis(rows) {
             unionEnd,
             sumHours: sumMinutes / 60,
             unionHours: (unionEnd - unionStart) / 60,
+            effectiveHours: effective.get(item),
           });
         }
       };
@@ -22641,20 +22873,25 @@ function renderRecordsBulkSubstitutionList() {
 function openRecordsBulkSubstitutionPanel() {
   if (!recordsBulkSubstitutionPanel) return;
 
+  // Las condiciones se avisan con alert, ademas de setStatus: el mensaje de
+  // estado cuelga del final de la pagina y, al pulsar el boton de la barra,
+  // pasaba desapercibido.
+  const avisar = (mensaje) => {
+    setStatus(mensaje, "error");
+    alert(mensaje);
+  };
   const targets = getRecordsBulkSubstitutionSourceRows();
   if (!targets.length) {
-    setStatus(
+    avisar(
       recordsSelectionMode
         ? "Marca los registros que quieres sustituir."
-        : "Filtra primero los registros que quieres sustituir.",
-      "error"
+        : "Filtra primero los registros que quieres sustituir."
     );
     return;
   }
   if (targets.length > RECORDS_BULK_SUBSTITUTION_MAX) {
-    setStatus(
-      `Hay ${targets.length} registros filtrados. Acota los filtros (persona y fechas) o marca con el tick los que quieras sustituir: el panel admite hasta ${RECORDS_BULK_SUBSTITUTION_MAX}.`,
-      "error"
+    avisar(
+      `Hay ${targets.length} registros filtrados. Acota los filtros (persona y fechas) o marca con el tick los que quieras sustituir: el panel admite hasta ${RECORDS_BULK_SUBSTITUTION_MAX}.`
     );
     return;
   }
@@ -22662,7 +22899,7 @@ function openRecordsBulkSubstitutionPanel() {
   recordsBulkSubstitutionCandidates = targets.filter(canSubstituteRecord);
   const descartados = targets.length - recordsBulkSubstitutionCandidates.length;
   if (!recordsBulkSubstitutionCandidates.length) {
-    setStatus("Todos esos registros forman ya parte de una sustitución.", "error");
+    avisar("Todos esos registros forman ya parte de una sustitución.");
     return;
   }
   recordsBulkSubstitutionSelected = new Set(
@@ -23323,6 +23560,43 @@ async function loadGestionExtraCatalogo() {
   }
 }
 
+// --- Nómina personalizada (Gestión) ---
+// La nómina manual y los complementos añadidos a mano viven en un panel que
+// abre el botón «Nómina personalizada», junto a «Enviar nóminas» y solo con
+// una persona seleccionada; el panel sale bajo la fila de opciones. El
+// botón se marca en ámbar cuando hay algo personalizado aunque el panel esté
+// cerrado: si no, pasaría desapercibido que la nómina no es la del motor.
+function syncGestionPersonalizadaButton() {
+  const button = document.querySelector("#gestion-personalizada-toggle");
+  if (!button) return;
+  const manual = Boolean(gestionManualActiva?.checked);
+  const extras = gestionExtraLista?.querySelectorAll("li").length || 0;
+  const partes = [];
+  if (manual) partes.push("manual");
+  if (extras) partes.push(`${extras} complemento${extras === 1 ? "" : "s"}`);
+  button.classList.toggle("has-custom", partes.length > 0);
+  button.textContent = partes.length ? `Nómina personalizada · ${partes.join(" · ")}` : "Nómina personalizada";
+}
+
+function toggleGestionPersonalizada(open) {
+  const panel = document.querySelector("#gestion-personalizada-panel");
+  const button = document.querySelector("#gestion-personalizada-toggle");
+  if (!panel) return;
+  const next = open ?? panel.classList.contains("hidden");
+  panel.classList.toggle("hidden", !next);
+  button?.classList.toggle("is-active", next);
+  button?.setAttribute("aria-expanded", String(next));
+}
+
+function initGestionPersonalizada() {
+  document.querySelector("#gestion-personalizada-toggle")?.addEventListener("click", () => toggleGestionPersonalizada());
+  document.querySelector("#gestion-personalizada-close")?.addEventListener("click", () => toggleGestionPersonalizada(false));
+  if (gestionExtraLista) {
+    new MutationObserver(syncGestionPersonalizadaButton).observe(gestionExtraLista, { childList: true });
+  }
+  syncGestionPersonalizadaButton();
+}
+
 function renderGestionExtraLista() {
   if (!gestionExtraLista) {
     return;
@@ -23533,6 +23807,11 @@ function renderGestionPersonalOptions(rows) {
     !gestionFilterPersonalHidden?.value || !currentUserIsAccessAdmin
   );
   document.querySelector("#gestion-envio-nominas-button")?.classList.toggle("hidden", !currentUserIsAccessAdmin);
+  // Nómina personalizada: solo con una persona elegida (las nóminas son admin).
+  // Sin persona se cierra el panel, pero se conservan los valores tecleados.
+  const personalizadaVisible = Boolean(gestionFilterPersonalHidden?.value) && currentUserIsAccessAdmin;
+  document.querySelector("#gestion-personalizada-toggle")?.classList.toggle("hidden", !personalizadaVisible);
+  if (!personalizadaVisible) toggleGestionPersonalizada(false);
   return map.size;
 }
 
@@ -23717,18 +23996,73 @@ function filterGestionByPersonal(personalId, personalLabel) {
 // y el contador se recompone cuando cambia cualquiera de las dos.
 let gestionHorasReales = 0;
 let gestionHorasTeoricas = null;
+// Contador de «Horas de registros»: el MISMO que el del periodo de Registros
+// (buildPeriodTotalsValuesHtml). Sin persona se rellena con el pivote del
+// servidor (no trae horario ni nocturnas: Noct sale «—» y no se puede
+// descontar el horario compartido). Con una persona se piden sus registros
+// del intervalo y se calcula exactamente como en Registros
+// (getRecordsPeriodTotals: lo pagado y, entre paréntesis, lo registrado).
+let gestionPeriodTotals = null;
+let gestionPeriodTotalsToken = 0;
+
+function getGestionPivotPeriodTotals(rows) {
+  const totals = { horas: 0, hc: 0, hfest: 0, hmon: 0, pnr: 0, noct: 0, bolsaEntrada: 0, bolsaSalida: 0 };
+  for (const row of rows) {
+    addRecordReportHours(totals, { tipo_hora: row.tipo_hora, horas: Number(row.total_horas ?? row.horas) || 0 });
+  }
+  totals.total = totals.horas + totals.hc + totals.hfest + totals.hmon + totals.pnr;
+  totals.noct = null;
+  return { pagadas: totals, registradas: totals, compartidas: 0 };
+}
+
+async function loadGestionPersonPeriodTotals(personalId, desde, hasta) {
+  const token = ++gestionPeriodTotalsToken;
+  if (!personalId || !desde || !hasta) return;
+  try {
+    const supabase = await getSupabaseClient();
+    const rows = [];
+    for (let from = 0; ; from += 1000) {
+      const { data, error } = await supabase
+        .from("registros_detalle")
+        .select(RECORD_SELECT_COLUMNS)
+        .eq("personal_id", Number(personalId))
+        .gte("fecha", desde)
+        .lte("fecha", hasta)
+        .order("id")
+        .range(from, from + 999);
+      if (error) throw error;
+      rows.push(...(data || []));
+      if (!data || data.length < 1000) break;
+    }
+    if (token !== gestionPeriodTotalsToken) return;
+    gestionPeriodTotals = getRecordsPeriodTotals(rows);
+    updateGestionTotalHoras();
+  } catch (error) {
+    // Se queda el contador del pivote; no es motivo para avisar.
+    console.error("No se pudieron leer los registros de la persona para el contador.", error);
+  }
+}
 
 function updateGestionTotalHoras() {
   if (!gestionTotalHoras) {
     return;
   }
-  if (gestionHorasTeoricas == null) {
-    gestionTotalHoras.textContent = `Total: ${formatGestionHoras(gestionHorasReales) || "0"} h`;
-    return;
-  }
-  gestionTotalHoras.textContent =
-    `Total: ${formatGestionHoras(gestionHorasReales) || "0"} h` +
-    ` de ${formatGestionHoras(gestionHorasTeoricas) || "0"} h teóricas`;
+  const values = gestionPeriodTotals
+    ? buildPeriodTotalsValuesHtml(gestionPeriodTotals)
+    : '<span class="records-period-summary-item">Total <strong>—</strong></span>';
+  const teoricas =
+    gestionHorasTeoricas != null
+      ? `<p class="records-period-summary-theoretical">Horas teóricas según historiales solapados: ${escapeHtml(
+          formatRecordHours(gestionHorasTeoricas)
+        )}</p>`
+      : "";
+  gestionTotalHoras.innerHTML = `<div class="records-period-summary-values">${values}</div>${teoricas}`;
+}
+
+function resetGestionTotalHoras() {
+  if (!gestionTotalHoras) return;
+  gestionTotalHoras.innerHTML =
+    '<div class="records-period-summary-values"><span class="records-period-summary-item">Total <strong>—</strong></span></div>';
 }
 
 function renderGestionRegistros(rows) {
@@ -23776,6 +24110,7 @@ function renderGestionRegistros(rows) {
   );
 
   gestionHorasReales = grandTotal;
+  gestionPeriodTotals = rows.length ? getGestionPivotPeriodTotals(rows) : null;
   updateGestionTotalHoras();
 
   if (gestionPivotHead) {
@@ -23830,9 +24165,9 @@ function renderGestionEmpty(message) {
   }
   gestionHorasReales = 0;
   gestionHorasTeoricas = null;
-  if (gestionTotalHoras) {
-    gestionTotalHoras.textContent = "Total: —";
-  }
+  gestionPeriodTotals = null;
+  gestionPeriodTotalsToken += 1;
+  resetGestionTotalHoras();
 }
 
 // El cálculo de nómina es por periodo de historial. Solo se muestra cuando hay
@@ -27079,6 +27414,11 @@ async function loadGestion() {
     // encuentra las teóricas puestas.
     gestionHorasTeoricas = teoricasRes.error ? null : Number(teoricasRes.data ?? 0);
     renderGestionRegistros(resumenRes.data ?? []);
+    if (personalId) {
+      void loadGestionPersonPeriodTotals(personalId, desde, hasta);
+    } else {
+      gestionPeriodTotalsToken += 1;
+    }
     renderGestionNomina(historialRes.data ?? [], personalId, desde, hasta);
     void renderGestionManualComplementos(personalId, desde, historialRes.data ?? []);
     void loadGestionNominasEmitidas(personalId, desde, hasta, empresaId ? Number(empresaId) : null);
@@ -32708,7 +33048,7 @@ function getHistorialBulkTargetRows() {
 async function deleteSelectedHistorialBulkRows() {
   const rows = getHistorialBulkTargetRows();
   if (!rows.length) {
-    setStatus("Pulsa Seleccionar y marca al menos un periodo antes de borrar.", "error");
+    setStatus("Marca al menos un periodo antes de borrar.", "error");
     return;
   }
   const count = rows.length;
@@ -32997,7 +33337,7 @@ async function applyHistorialBulkAssignment() {
 
   const matches = getHistorialBulkTargetRows();
   if (!matches.length) {
-    setStatus("Pulsa Seleccionar y marca al menos un periodo antes de aplicar el cambio.", "error");
+    setStatus("Marca al menos un periodo antes de aplicar el cambio.", "error");
     return;
   }
 
@@ -36720,6 +37060,7 @@ function initControlFilters() {
 async function init() {
   decorateStaticActionButtons();
   observeDynamicActionButtons();
+  initInlinePanelZones();
 
   if (!hasSupabaseConfig) {
     setStatus(
@@ -38055,8 +38396,10 @@ async function init() {
   // basta con rehacer el total, que es lo único que depende de estas opciones.
   gestionManualActiva?.addEventListener("change", () => {
     gestionManualControles?.classList.toggle("hidden", !gestionManualActiva.checked);
+    syncGestionPersonalizadaButton();
     recalcularGestionNominaTotal();
   });
+  initGestionPersonalizada();
   document.querySelector(".gestion-manual-controles")?.addEventListener("change", () => {
     recalcularGestionNominaTotal();
   });
@@ -38838,11 +39181,9 @@ async function init() {
   });
   recordsBulkApplyButton?.addEventListener("click", () => void applyRecordsBulkAssignment());
   recordsBulkClearFieldsButton?.addEventListener("click", clearRecordsBulkFields);
-  recordsBulkSelectButton?.addEventListener("click", toggleRecordsBulkSelection);
-  recordsBulkZone?.addEventListener("toggle", () => {
-    if (!recordsBulkZone.open && recordsSelectionMode) {
-      clearRecordsBulkSelection();
-    }
+  document.querySelector("#records-bulk-toggle")?.addEventListener("click", () => toggleRecordsInlinePanel("records-bulk-zone"));
+  document.querySelectorAll("#private-tab-panel-registros [data-records-panel-close]").forEach((button) => {
+    button.addEventListener("click", () => toggleRecordsInlinePanel(null));
   });
   recordsBulkDeleteButton?.addEventListener("click", () => void deleteSelectedBulkRecords());
   recordsOverlapButton?.addEventListener("click", toggleRecordsOverlapOnly);

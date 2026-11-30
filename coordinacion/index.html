@@ -32,7 +32,7 @@
     <link rel="preconnect" href="https://esm.sh" />
     <link rel="preconnect" href="https://epbtoarkinvgcaewbtvs.supabase.co" />
     <link rel="stylesheet" href="./concilia-integrated.css?v=20261118-2" />
-    <link rel="stylesheet" href="./styles.css?v=20261127-5" />
+    <link rel="stylesheet" href="./styles.css?v=20261130-11" />
   </head>
   <body>
     <script>
@@ -879,16 +879,69 @@
                   </div>
                 </form>
 
-                <details id="records-bulk-zone" class="programming-panel-zone">
-                  <summary>Asignación/borrado masivo</summary>
+                <div class="results-toolbar section-summary-toolbar records-results-toolbar">
+                  <div class="results-summary">
+                    <p id="records-summary" class="summary-chip">Cargando registros...</p>
+                  </div>
+                  <!-- Contador de horas del periodo y, debajo, la bolsa de horas, del mismo ancho. -->
+                  <div class="records-center-column">
+                    <div id="records-period-summary" class="records-period-summary hidden" aria-live="polite">
+                      <div id="records-period-summary-values" class="records-period-summary-values"></div>
+                      <p id="records-period-summary-theoretical" class="records-period-summary-theoretical"></p>
+                    </div>
+                    <p id="records-bolsa-saldo" class="summary-chip hidden"></p>
+                  </div>
+                  <div class="records-actions-column">
+                  <div class="results-actions">
+                    <button id="records-bulk-toggle" type="button" class="secondary-button"
+                      aria-expanded="false" aria-controls="records-bulk-zone">
+                      Asignación masiva
+                    </button>
+                    <button id="records-substitution-toggle" type="button" class="secondary-button"
+                      title="Cubrir los turnos de una persona ausente con otra. Usa los registros filtrados, o solo los marcados si estás seleccionando.">
+                      Sustituciones
+                    </button>
+                    <button
+                      id="records-compare-control-button"
+                      type="button"
+                      class="secondary-button"
+                      disabled
+                      title="Selecciona una persona y un intervalo completo"
+                    >
+                      Cotejar personal
+                    </button>
+                    <button id="records-overlap-button" type="button" class="secondary-button">
+                      Ver solapes
+                    </button>
+                    <button id="records-report-preview-button" type="button" class="secondary-button">
+                      Informe
+                    </button>
+                    <button
+                      id="records-person-report-button"
+                      type="button"
+                      class="secondary-button"
+                      disabled
+                      title="Selecciona una persona y un intervalo completo"
+                    >
+                      Informe individual
+                    </button>
+                  </div>
+                  <div id="records-ausencias-summary" class="records-ausencias-summary hidden" aria-live="polite"></div>
+                  </div>
+                </div>
+
+                <!-- Panel integrado de la barra (antes desplegable <details>): lo abre el
+                     botón Asignación masiva. Sustituciones abre directamente su panel lateral. -->
+                <div id="records-bulk-zone" class="records-inline-panel hidden" role="region" aria-label="Asignación masiva">
+                  <div class="records-inline-panel-head">
+                    <strong>Asignación masiva</strong>
+                    <button type="button" class="records-inline-panel-close" data-records-panel-close aria-label="Cerrar">&times;</button>
+                  </div>
                   <div class="activities-bulk-assignment-panel">
                     <p class="bulk-action-help">
-                      Pulsa Seleccionar para mostrar los ticks y marca expresamente los registros.
-                      Aplicar y Borrar sólo actuarán sobre los registros seleccionados.
+                      Marca con el tick los registros (o todos con el de la cabecera). Aplicar y
+                      Borrar solo actúan sobre los marcados; al cerrar el panel se quitan los ticks.
                     </p>
-                    <button id="records-bulk-select-button" type="button" class="secondary-button">
-                      Seleccionar
-                    </button>
                     <label>
                       Campo
                       <select id="records-bulk-field">
@@ -947,63 +1000,6 @@
                     <span id="records-bulk-selection-count" class="control-selected-delete-count hidden">
                       0 seleccionados
                     </span>
-                  </div>
-                </details>
-
-                <details class="programming-panel-zone">
-                  <summary>Sustituciones</summary>
-                  <div class="activities-bulk-assignment-panel">
-                    <p class="muted-text">
-                      Abre el panel para elegir los turnos de una persona ausente, quién
-                      los cubre y con qué tipo de hora. Se marcará la ausencia en cada
-                      turno y se creará la fila del sustituto enlazada al titular.
-                    </p>
-                    <button id="records-bulk-substitution-button" type="button">
-                      Preparar sustituciones
-                    </button>
-                  </div>
-                </details>
-
-                <div class="results-toolbar section-summary-toolbar records-results-toolbar">
-                  <div class="results-summary">
-                    <p id="records-summary" class="summary-chip">Cargando registros...</p>
-                  </div>
-                  <!-- Contador de horas del periodo y, debajo, la bolsa de horas, del mismo ancho. -->
-                  <div class="records-center-column">
-                    <div id="records-period-summary" class="records-period-summary hidden" aria-live="polite">
-                      <div id="records-period-summary-values" class="records-period-summary-values"></div>
-                      <p id="records-period-summary-theoretical" class="records-period-summary-theoretical"></p>
-                    </div>
-                    <p id="records-bolsa-saldo" class="summary-chip hidden"></p>
-                  </div>
-                  <div class="records-actions-column">
-                  <div class="results-actions">
-                    <button
-                      id="records-compare-control-button"
-                      type="button"
-                      class="secondary-button"
-                      disabled
-                      title="Selecciona una persona y un intervalo completo"
-                    >
-                      Cotejar personal
-                    </button>
-                    <button id="records-overlap-button" type="button" class="secondary-button">
-                      Ver solapes
-                    </button>
-                    <button id="records-report-preview-button" type="button" class="secondary-button">
-                      Informe
-                    </button>
-                    <button
-                      id="records-person-report-button"
-                      type="button"
-                      class="secondary-button"
-                      disabled
-                      title="Selecciona una persona y un intervalo completo"
-                    >
-                      Informe individual
-                    </button>
-                  </div>
-                  <div id="records-ausencias-summary" class="records-ausencias-summary hidden" aria-live="polite"></div>
                   </div>
                 </div>
 
@@ -1455,6 +1451,16 @@
                     </button>
                   </div>
 
+                  <p class="records-bulk-substitution-help">
+                    Elige quién cubre los turnos de la persona ausente y con qué tipo de hora.
+                    En cada turno se marca la ausencia del titular y se crea la fila del
+                    sustituto, enlazada a la suya.
+                  </p>
+                  <ul class="records-bulk-substitution-help records-bulk-substitution-conditions">
+                    <li>Se toman los registros filtrados o, si estás seleccionando en Asignación masiva, solo los marcados.</li>
+                    <li>Como mucho 300 registros a la vez: si hay más, acota por persona y fechas.</li>
+                    <li>Los turnos que ya forman parte de una sustitución se dejan fuera.</li>
+                  </ul>
                   <p id="records-bulk-substitution-info" class="control-totals-filter-summary"></p>
 
                   <div class="detail-form">
@@ -1740,12 +1746,12 @@
                   </div>
                 </form>
 
-                <details id="historial-bulk-zone" class="programming-panel-zone">
+                <details id="historial-bulk-zone" class="programming-panel-zone" data-inline-panel="Asignación masiva" data-auto-select="#historial-bulk-select-button">
                   <summary>Asignación/borrado masivo</summary>
                   <div class="activities-bulk-assignment-panel">
                     <p class="bulk-action-help">
-                      Pulsa Seleccionar para mostrar los ticks y marca expresamente los periodos.
-                      Aplicar y Borrar sólo actuarán sobre los periodos seleccionados.
+                      Marca con el tick los periodos (o todos con el de la cabecera). Aplicar y
+                      Borrar solo actúan sobre los marcados; al cerrar el panel se quitan los ticks.
                     </p>
                     <button id="historial-bulk-select-button" type="button" class="secondary-button">
                       Seleccionar
@@ -2913,6 +2919,17 @@
                     <button id="gestion-envio-nominas-button" type="button" class="secondary-button hidden">
                       Enviar nóminas
                     </button>
+                    <!-- Solo con una persona seleccionada (admin): abre el panel de
+                         nómina manual y complementos añadidos, bajo las opciones. -->
+                    <button
+                      id="gestion-personalizada-toggle"
+                      type="button"
+                      class="secondary-button gestion-personalizada-toggle hidden"
+                      aria-expanded="false"
+                      aria-controls="gestion-personalizada-panel"
+                    >
+                      Nómina personalizada
+                    </button>
                   </div>
                 </div>
 
@@ -2921,6 +2938,9 @@
                   cómo se calcula. Por eso van aquí y no en el formulario de filtros.
                 -->
                 <div class="gestion-calc-options">
+                  <!-- Fila fija: opciones de cálculo y, al final, el botón que abre
+                       Nómina personalizada (manual + complementos añadidos a mano). -->
+                  <div class="gestion-calc-options-row">
                   <span class="gestion-calc-options-label">Opciones nómina</span>
                   <div class="gestion-calc-options-controls">
                     <label class="filter-field">
@@ -2961,12 +2981,18 @@
                       Aplicar topes de cotización
                     </label>
                   </div>
+                  </div>
 
-                  <!--
-                    Nómina manual: el importe tecleado se impone a lo que saldría
-                    del historial y del convenio. Ver calcular_nomina_persona
-                    (p_manual_*) en supabase/tables/nomina_calculo_persona.sql.
-                  -->
+                  <div id="gestion-personalizada-panel" class="gestion-personalizada-panel hidden">
+                    <div class="inline-panel-head">
+                      <strong>Nómina personalizada</strong>
+                      <button type="button" class="inline-panel-close" id="gestion-personalizada-close" aria-label="Cerrar">&times;</button>
+                    </div>
+                    <!--
+                      Nómina manual: el importe tecleado se impone a lo que saldría del
+                      historial y del convenio (p_manual_* en nomina_calculo_persona.sql).
+                      Al marcarla, sus campos aparecen a la derecha del tick.
+                    -->
                   <div class="gestion-manual">
                     <label class="gestion-manual-switch">
                       <input id="gestion-manual-activa" type="checkbox" />
@@ -3013,13 +3039,10 @@
                       </fieldset>
                     </div>
                   </div>
-
-                  <!--
-                    Tercera columna: complementos añadidos a mano solo para esta
-                    nómina, sin tocar la ficha de la persona. Si ya los tiene
-                    asignados, se suman los dos. Ver p_complementos_extra en
-                    supabase/tables/nomina_calculo_persona.sql.
-                  -->
+                    <!--
+                      Complementos añadidos a mano solo para esta nómina, sin tocar la
+                      ficha de la persona (p_complementos_extra). En una sola línea.
+                    -->
                   <div class="gestion-extra">
                     <span class="gestion-extra-label">Añadir complemento</span>
                     <div class="gestion-extra-form">
@@ -3034,6 +3057,7 @@
                       <button type="button" id="gestion-extra-add" class="secondary-button">Añadir</button>
                     </div>
                     <ul id="gestion-extra-lista" class="gestion-extra-lista"></ul>
+                  </div>
                   </div>
                 </div>
 
@@ -3068,7 +3092,11 @@
                   <section class="gestion-block">
                     <div class="gestion-block-header">
                       <h3>Horas de registros</h3>
-                      <span id="gestion-total-horas" class="summary-chip">Total: —</span>
+                      <!-- Contador compacto como el de Registros: horas por tipo de hora,
+                           Total y, debajo, las horas teóricas de los historiales. -->
+                      <div id="gestion-total-horas" class="records-period-summary gestion-horas-counter" aria-live="polite">
+                        <div class="records-period-summary-values"><span class="records-period-summary-item">Total <strong>—</strong></span></div>
+                      </div>
                     </div>
                     <div class="table-wrapper records-table-wrapper gestion-table-wrapper">
                       <table id="gestion-pivot-table" class="records-table gestion-compact-table gestion-pivot-table">
@@ -4256,12 +4284,12 @@
                   </label>
                 </form>
 
-                <details id="candidates-bulk-zone" class="programming-panel-zone">
+                <details id="candidates-bulk-zone" class="programming-panel-zone" data-inline-panel="Asignación masiva" data-auto-select="#candidates-bulk-select-button">
                   <summary>Asignación/borrado masivo</summary>
                   <div class="activities-bulk-assignment-panel">
                     <p class="bulk-action-help">
-                      Pulsa Seleccionar para mostrar los ticks y marca expresamente las candidaturas.
-                      Aplicar y Borrar sólo actuarán sobre las candidaturas seleccionadas.
+                      Marca con el tick las candidaturas. Aplicar y Borrar solo actúan sobre
+                      las marcadas; al cerrar el panel se quitan los ticks.
                     </p>
                     <button id="candidates-bulk-select-button" type="button" class="secondary-button">
                       Seleccionar
@@ -4535,7 +4563,7 @@
                 </form>
 
                 <div id="control-table-view">
-                <details id="control-bulk-zone" class="programming-panel-zone">
+                <details id="control-bulk-zone" class="programming-panel-zone" data-inline-panel="Asignación masiva">
                   <summary>Asignación/borrado masivo</summary>
                   <div class="activities-bulk-assignment-panel">
                     <p class="bulk-action-help">
@@ -4917,7 +4945,7 @@
                   Solo admin. Cada persona asignada a un paso del cronograma da
                   un registro con tipo de hora MONT y situación NORM.
                 -->
-                <details id="events-records-zone" class="programming-panel-zone activities-records-zone hidden">
+                <details id="events-records-zone" class="programming-panel-zone activities-records-zone hidden" data-inline-panel="Generación de registros">
                   <summary>Generación de registros</summary>
                   <form id="events-records-generation-form" class="activities-records-generation-panel">
                     <label>
@@ -5463,12 +5491,12 @@
                     >
                       Añadir vista previa
                     </button>
-                    <details id="programming-bulk-zone" class="programming-panel-zone">
+                    <details id="programming-bulk-zone" class="programming-panel-zone" data-inline-panel="Asignación masiva" data-auto-select="#programming-bulk-select-button">
                       <summary>Asignación/borrado masivo</summary>
                       <div class="activities-bulk-assignment-panel">
                         <p class="bulk-action-help">
-                          Pulsa Seleccionar para mostrar los ticks y marca expresamente los registros.
-                          Aplicar y Borrar sólo actuarán sobre los registros seleccionados.
+                          Marca con el tick los registros (o todos con el de la cabecera). Aplicar y
+                          Borrar solo actúan sobre los marcados; al cerrar el panel se quitan los ticks.
                         </p>
                         <button id="programming-bulk-select-button" type="button" class="secondary-button">
                           Seleccionar
@@ -6572,7 +6600,7 @@
           </div>
           <div class="toolbar">
             <div class="toolbar-actions">
-              <details class="programming-panel-zone contracts-bulk-zone">
+              <details id="contracts-bulk-zone" class="programming-panel-zone contracts-bulk-zone" data-inline-panel="Asignación masiva">
                 <summary>Asignación masiva</summary>
                 <div class="contracts-bulk-assignment-panel">
                   <label>
@@ -7529,7 +7557,7 @@
 
           </form>
 
-          <details class="programming-panel-zone students-bulk-zone">
+          <details id="students-bulk-zone" class="programming-panel-zone students-bulk-zone" data-inline-panel="Asignación masiva">
             <summary>Asignación masiva</summary>
             <div class="students-bulk-assignment-panel">
               <label>
@@ -9182,12 +9210,12 @@
               </div>
             </details>
 
-            <details id="activities-bulk-zone" class="programming-panel-zone activities-bulk-zone">
+            <details id="activities-bulk-zone" class="programming-panel-zone activities-bulk-zone" data-inline-panel="Asignación masiva" data-auto-select="#activities-bulk-select-button">
               <summary>Asignación/borrado masivo</summary>
               <div class="activities-bulk-assignment-panel">
                 <p class="bulk-action-help">
-                  Pulsa Seleccionar para mostrar los ticks y marca expresamente las actividades.
-                  Aplicar y Borrar sólo actuarán sobre las actividades seleccionadas.
+                  Marca con el tick las actividades (o todas con el de la cabecera). Aplicar y
+                  Borrar solo actúan sobre las marcadas; al cerrar el panel se quitan los ticks.
                 </p>
                 <button id="activities-bulk-select-button" type="button" class="secondary-button">
                   Seleccionar
@@ -9238,7 +9266,7 @@
               </div>
             </details>
 
-            <details class="programming-panel-zone activities-records-zone">
+            <details id="activities-records-zone" class="programming-panel-zone activities-records-zone" data-inline-panel="Generación de registros" data-auto-select="#activities-select-records-button">
               <summary>Generación de registros</summary>
               <form id="activities-records-generation-form" class="activities-records-generation-panel">
                 <button id="activities-select-records-button" type="button" class="secondary-button">
@@ -10763,14 +10791,14 @@
     <script src="../shared/auth.js" defer></script>
     <script src="./list-scroll-keeper.js?v=20260930-1" defer></script>
     <script src="./suggest-keyboard.js?v=20261113-1" defer></script>
-    <script src="./concilia-integrated.js?v=20261118-2" defer></script>
+    <script src="./concilia-integrated.js?v=20261130-2" defer></script>
     <script src="./facturacion.js?v=20261116-1" defer></script>
     <script src="./formacion.js?v=20261020-3" defer></script>
     <script src="./reconocimientos.js?v=20261118-1" defer></script>
     <script src="./delitos-sexuales.js?v=20261118-7" defer></script>
     <script src="./word-a-pdf.js?v=20261117-1" defer></script>
     <script src="./rd723-anexo.js?v=20261118-3" defer></script>
-    <script src="./app.js?v=20261127-8" defer></script>
+    <script src="./app.js?v=20261130-14" defer></script>
     <script src="./programacion-carga.js?v=20261114-1" defer></script>
     <script src="./pasar-registros.js?v=20261125-9" defer></script>
   </body>

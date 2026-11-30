@@ -4127,7 +4127,7 @@
   async function deleteSelectedActivitiesBulkRows() {
     const rows = getActivityBulkTargetRows();
     if (!rows.length) {
-      setStatus("Pulsa Seleccionar y marca al menos una actividad antes de borrar.", "error");
+      setStatus("Marca al menos una actividad antes de borrar.", "error");
       return;
     }
     const count = rows.length;
@@ -4236,7 +4236,7 @@
 
     const matches = getActivityBulkTargetRows();
     if (!matches.length) {
-      setStatus("Pulsa Seleccionar y marca al menos una actividad antes de aplicar el cambio.", "error");
+      setStatus("Marca al menos una actividad antes de aplicar el cambio.", "error");
       return;
     }
 
@@ -5777,6 +5777,11 @@
 
   window.CoordinacionActividades = {
     loadRecordRules,
+    // Para los paneles integrados (initInlinePanelZones en app.js): saber si
+    // los ticks de Actividades estan activos al abrir/cerrar su panel.
+    isSelectionMode() {
+      return activitiesRecordsSelectionMode;
+    },
     situacionSinHoras(situacionId) {
       return situacionId != null && activitySituacionesSinHoras.has(Number(situacionId));
     },
