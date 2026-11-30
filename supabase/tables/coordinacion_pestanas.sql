@@ -45,7 +45,7 @@ values
   ('settings', 'Configuracion', 'Gestion de puestos, funciones y modalidades.', 115, true),
   ('actividades', 'Actividades', 'Gestión transversal de actividades.', 120, true),
   ('registros', 'Registros', 'Detalle generado desde actividades.', 125, true),
-  ('gestion', 'Gestión', 'Cruce de historiales laborales y registros por intervalo.', 130, true),
+  ('gestion', 'Nóminas', 'Gestión de nóminas: cruce de historiales laborales y registros por intervalo.', 130, true),
   ('contabilidad', 'Contabilidad', 'Apuntes de Cronos (inscripciones y actividades).', 135, true),
   ('facturacion', 'Facturación', 'Control presupuestario y facturación de contratos.', 140, true)
 on conflict (pestana) do update set
