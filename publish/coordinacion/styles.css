@@ -6810,6 +6810,47 @@ th {
   font-weight: 600;
 }
 
+/* Vista previa de PDF (recibo de nómina y listado mensual de Gestión). */
+.pdf-preview-dialog {
+  width: min(960px, calc(100vw - 32px));
+  height: calc(100vh - 48px);
+  padding: 12px 14px;
+  border: 0;
+  border-radius: 12px;
+  box-shadow: 0 24px 48px rgba(16, 24, 40, 0.2);
+}
+
+.pdf-preview-dialog[open] {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.pdf-preview-dialog::backdrop {
+  background: rgba(16, 24, 40, 0.45);
+}
+
+.pdf-preview-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.pdf-preview-actions {
+  display: flex;
+  gap: 6px;
+}
+
+.pdf-preview-frame {
+  flex: 1 1 auto;
+  width: 100%;
+  min-height: 0;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: #f1f5f9;
+}
+
 .facturacion-dialog {
   width: min(720px, calc(100vw - 32px));
   border: 0;

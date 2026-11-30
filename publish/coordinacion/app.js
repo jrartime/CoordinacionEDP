@@ -76,7 +76,7 @@ let ACCESS_ASSIGNABLE_TABS = [
   { key: "historial", label: "Historial laboral" },
   { key: "bajas_conciliacion", label: "Bajas y permisos" },
   { key: "formacion", label: "Formación" },
-  { key: "gestion", label: "Gestión" },
+  { key: "gestion", label: "Nóminas" },
   { key: "contabilidad", label: "Contabilidad" },
   { key: "facturacion", label: "Facturación" },
   { key: "settings", label: "Configuración" },
@@ -25751,8 +25751,51 @@ async function fetchNominaReciboData(nominaId) {
   };
 }
 
-async function exportNominaEmitidaPdf(nominaId, triggerButton) {
-  const original = triggerButton?.textContent;
+// --- Vista previa de PDF ---
+// Muestra un PDF de jsPDF en un diálogo con el botón «Descargar» dentro, en
+// vez de bajarlo directamente. La usan el recibo de una nómina emitida y el
+// PDF del listado mensual de Gestión.
+let pdfPreviewUrl = null;
+
+function showPdfPreview(doc, filename, title) {
+  let dialog = document.querySelector("#pdf-preview-dialog");
+  if (!dialog) {
+    dialog = document.createElement("dialog");
+    dialog.id = "pdf-preview-dialog";
+    dialog.className = "pdf-preview-dialog";
+    dialog.innerHTML = `
+      <div class="pdf-preview-head">
+        <strong class="pdf-preview-title"></strong>
+        <div class="pdf-preview-actions">
+          <button type="button" class="pdf-preview-download">Descargar PDF</button>
+          <button type="button" class="secondary-button pdf-preview-close">Cerrar</button>
+        </div>
+      </div>
+      <iframe class="pdf-preview-frame" title="Vista previa del PDF"></iframe>`;
+    document.body.append(dialog);
+    dialog.querySelector(".pdf-preview-close").addEventListener("click", () => dialog.close());
+    dialog.addEventListener("close", () => {
+      dialog.querySelector(".pdf-preview-frame").removeAttribute("src");
+      if (pdfPreviewUrl) URL.revokeObjectURL(pdfPreviewUrl);
+      pdfPreviewUrl = null;
+      dialog._doc = null;
+    });
+    dialog.querySelector(".pdf-preview-download").addEventListener("click", () => {
+      if (dialog._doc) dialog._doc.save(dialog._filename);
+    });
+  }
+  if (pdfPreviewUrl) URL.revokeObjectURL(pdfPreviewUrl);
+  pdfPreviewUrl = URL.createObjectURL(doc.output("blob"));
+  dialog._doc = doc;
+  dialog._filename = filename;
+  dialog.querySelector(".pdf-preview-title").textContent = title || filename;
+  dialog.querySelector(".pdf-preview-frame").src = pdfPreviewUrl;
+  if (!dialog.open) dialog.showModal();
+}
+
+async function exportNominaEmitidaPdf(nominaId, triggerButton, { preview = false } = {}) {
+  // innerHTML y no textContent: el botón lleva icono y se perdía al restaurarlo.
+  const original = triggerButton?.innerHTML;
   if (triggerButton) {
     triggerButton.disabled = true;
     triggerButton.textContent = "…";
@@ -25974,14 +26017,18 @@ async function exportNominaEmitidaPdf(nominaId, triggerButton) {
     ]
       .filter(Boolean)
       .join(" - ");
-    doc.save(`${filename || "nomina"}.pdf`);
-    setStatus(`Recibo de ${nombre || `nómina #${nomina.id}`} generado.`, "success");
+    if (preview) {
+      showPdfPreview(doc, `${filename || "nomina"}.pdf`, `Recibo · ${filename || `nómina #${nomina.id}`}`);
+    } else {
+      doc.save(`${filename || "nomina"}.pdf`);
+      setStatus(`Recibo de ${nombre || `nómina #${nomina.id}`} generado.`, "success");
+    }
   } catch (error) {
     setStatus(`No se pudo generar el recibo: ${error?.message ?? "error"}`, "error");
   } finally {
     if (triggerButton) {
       triggerButton.disabled = false;
-      triggerButton.textContent = original || "PDF";
+      triggerButton.innerHTML = original || "PDF";
     }
   }
 }
@@ -27303,8 +27350,8 @@ async function exportGestionNominaListadoPdf() {
     }
 
     stampPdfFooterPageNumbers(doc, margin);
-    doc.save(`nominas-${data.ejercicio}-${String(data.mes).padStart(2, "0")}.pdf`);
-    setStatus("Listado exportado a PDF.", "success");
+    const listadoFilename = `nominas-${data.ejercicio}-${String(data.mes).padStart(2, "0")}.pdf`;
+    showPdfPreview(doc, listadoFilename, `Listado de nóminas · ${String(data.mes).padStart(2, "0")}/${data.ejercicio}`);
   } catch (error) {
     setStatus(`No se pudo exportar a PDF: ${error.message}`, "error");
   }
@@ -38581,7 +38628,7 @@ async function init() {
     }
     const pdf = event.target.closest("[data-gestion-nomina-pdf]");
     if (pdf) {
-      void exportNominaEmitidaPdf(pdf.dataset.gestionNominaPdf, pdf);
+      void exportNominaEmitidaPdf(pdf.dataset.gestionNominaPdf, pdf, { preview: true });
       return;
     }
     const anular = event.target.closest("[data-gestion-nomina-anular]")?.dataset.gestionNominaAnular;
