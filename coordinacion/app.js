@@ -577,10 +577,21 @@ const SETTINGS_CATALOGS = {
       { key: "salario_mensual", label: "Salario mensual (€)", type: "number", step: "0.01" },
       { key: "salario_anual", label: "Salario anual (€)", type: "number", step: "0.01" },
       { key: "pagas_anuales", label: "Pagas anuales (14 = 12 + 2 extra)", type: "number", step: "1" },
-      // Vacíos, el motor deriva el día como mensual/30. Rellenar solo si el
-      // convenio fija su propio precio de día u hora ordinaria.
-      { key: "salario_diario", label: "Salario diario (€) — vacío = mensual/30", type: "number", step: "0.0001" },
-      { key: "salario_hora", label: "Salario hora ordinaria (€)", type: "number", step: "0.0001" },
+      // Vacíos, el motor deriva el día como mensual/30. Los textos de ayuda recogen cómo se
+      // calculan a mano: salario anual sin pagas extra (mensual × 12) entre 365 días, y entre
+      // 52 semanas por la jornada máxima semanal del convenio.
+      {
+        key: "salario_diario",
+        label: "Salario diario (€) — salario anual sin pagas extra (mensual × 12) ÷ 365; vacío = mensual/30",
+        type: "number",
+        step: "0.0001",
+      },
+      {
+        key: "salario_hora",
+        label: "Salario hora ordinaria (€) — salario anual sin pagas extra (mensual × 12) ÷ (52 semanas × jornada máxima semanal del convenio)",
+        type: "number",
+        step: "0.0001",
+      },
       {
         key: "base_calculo",
         label: "Base de cálculo de la nómina",
