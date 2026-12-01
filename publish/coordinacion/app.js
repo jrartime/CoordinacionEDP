@@ -24341,31 +24341,79 @@ async function renderGestionPermisosSuspendidos(personalId, desde, hasta) {
   }
   try {
     const supabase = await getSupabaseClient();
-    const { data, error } = await supabase
-      .from("personal_permisos_detalle")
-      .select("id,tipo,tratamiento_nomina,fecha_inicio,fecha_fin")
-      .eq("personal_id", Number(personalId))
-      .eq("tratamiento_nomina", "suspendido")
-      .lte("fecha_inicio", hasta)
-      .or(`fecha_fin.is.null,fecha_fin.gte.${desde}`);
-    if (error) throw error;
-    const filas = data || [];
+    const solapa = (q) =>
+      q
+        .eq("personal_id", Number(personalId))
+        .lte("fecha_inicio", hasta)
+        .or(`fecha_fin.is.null,fecha_fin.gte.${desde}`)
+        .order("fecha_inicio", { ascending: true });
+    const [permisosRes, bajasRes] = await Promise.all([
+      solapa(
+        supabase
+          .from("personal_permisos_detalle")
+          .select("id,tipo,tratamiento_nomina,fecha_inicio,fecha_fin")
+      ),
+      solapa(
+        supabase
+          .from("personal_bajas_detalle")
+          .select(
+            "id,tipo,lugar,fecha_inicio,fecha_fin,fecha_hecho_causante,ingreso_hospitalario,con_parte_baja,sin_nomina_empresa"
+          )
+      ),
+    ]);
+    if (permisosRes.error) throw permisosRes.error;
+    if (bajasRes.error) throw bajasRes.error;
+    const permisos = permisosRes.data || [];
+    const suspendidos = permisos.filter((row) => row.tratamiento_nomina === "suspendido");
+    const otrosPermisos = permisos.filter((row) => row.tratamiento_nomina !== "suspendido");
+    const bajas = bajasRes.data || [];
     const hueco = buscarHueco();
     if (!hueco) return;
-    if (!filas.length) {
-      hueco.innerHTML = "";
-      return;
-    }
-    const item = (row) =>
-      `<li><strong>${escapeHtml(row.tipo || "Permiso")}</strong>: ${escapeHtml(
-        formatGestionDate(row.fecha_inicio)
-      )} – ${escapeHtml(formatGestionDate(row.fecha_fin) || "en curso")}</li>`;
-    hueco.innerHTML = `<div class="gestion-nomina-warning gestion-nomina-warning-info" role="status">
+
+    const rango = (row) =>
+      `${escapeHtml(formatGestionDate(row.fecha_inicio))} – ${escapeHtml(
+        formatGestionDate(row.fecha_fin) || "en curso"
+      )}`;
+    const itemPermiso = (row) =>
+      `<li><strong>${escapeHtml(row.tipo || "Permiso")}</strong>: ${rango(row)}</li>`;
+    const itemBaja = (row) => {
+      const detalles = [];
+      if (row.lugar) detalles.push(escapeHtml(row.lugar));
+      if (row.fecha_hecho_causante) {
+        detalles.push(`hecho causante ${escapeHtml(formatGestionDate(row.fecha_hecho_causante))}`);
+      }
+      if (row.ingreso_hospitalario) detalles.push("<strong>con ingreso hospitalario</strong>");
+      if (row.sin_nomina_empresa) detalles.push("la paga el INSS, no la empresa");
+      if (row.con_parte_baja === false) detalles.push("sin parte de baja");
+      return `<li><strong>${escapeHtml(row.tipo || "Baja médica")}</strong>: ${rango(row)}${
+        detalles.length ? ` (${detalles.join("; ")})` : ""
+      }</li>`;
+    };
+
+    let html = "";
+    if (suspendidos.length) {
+      html += `<div class="gestion-nomina-warning gestion-nomina-warning-info" role="status">
         <p><strong>Esta persona tiene un permiso que suspende el contrato dentro del periodo.</strong>
         El cálculo ya excluye esos días de la base y la jornada (se retoma a partir del día
         siguiente a que termine el permiso).</p>
-        <ul>${filas.map(item).join("")}</ul>
+        <ul>${suspendidos.map(itemPermiso).join("")}</ul>
       </div>`;
+    }
+    if (bajas.length) {
+      html += `<div class="gestion-nomina-warning gestion-nomina-warning-info" role="status">
+        <p><strong>Esta persona tiene una baja médica dentro del periodo.</strong>
+        El cálculo todavía no trata la incapacidad temporal (complemento de IT, días a cargo de
+        la empresa o de la mutua): revisa a mano el importe de esos días.</p>
+        <ul>${bajas.map(itemBaja).join("")}</ul>
+      </div>`;
+    }
+    if (otrosPermisos.length) {
+      html += `<div class="gestion-nomina-warning gestion-nomina-warning-info" role="status">
+        <p><strong>Otros permisos dentro del periodo</strong> (no suspenden el contrato).</p>
+        <ul>${otrosPermisos.map(itemPermiso).join("")}</ul>
+      </div>`;
+    }
+    hueco.innerHTML = html;
   } catch (error) {
     const hueco = buscarHueco();
     if (hueco) {
