@@ -18,3 +18,8 @@ config.js
 
 # Configuracion local de Claude Code (especifica del equipo).
 .claude/settings.local.json
+
+# Archivos sueltos de trabajo (no son parte de la app)
+listado_interactivo_asistencia_editor_Marcha2627.html
+scratch_backup_sust_a_camb.sql
+scripts/subir_facturas_informe.csv
