@@ -18840,6 +18840,7 @@ function buildPersonReportData(rows) {
 
   const dailyMap = new Map();
   const detailRows = [];
+  const calendarEntries = [];
   let totalHoras = 0;
   let bolsaEntrada = 0;
   let bolsaSalida = 0;
@@ -18856,6 +18857,9 @@ function buildPersonReportData(rows) {
     bolsaEntrada += Number(row.bolsa_entrada) || 0;
     bolsaSalida += Number(row.bolsa_salida) || 0;
 
+    if (!esPnr(row) && horas) {
+      calendarEntries.push({ fecha, label: String(row.funcion || "").trim() || "Sin función", horas });
+    }
     detailRows.push({
       fecha,
       puesto,
@@ -18930,6 +18934,7 @@ function buildPersonReportData(rows) {
     summaryRows,
     summaryTotals,
     detailRows,
+    calendarEntries,
     totalHoras,
     bolsaEntrada,
     bolsaSalida,
@@ -19121,6 +19126,19 @@ function renderPersonReportPreview(data, range) {
     ${
       data.horasCompartidas
         ? `<p class="records-report-preview-bolsa-note">${escapeHtml(personReportSharedNote(data))}</p>`
+        : ""
+    }
+    ${
+      window.CoordinacionCalendarioHoras && data.calendarEntries.length && range.from && range.to
+        ? `<section class="records-person-report-section">
+      <div class="records-person-report-section-head"><h3>Calendario por funciones</h3></div>
+      ${window.CoordinacionCalendarioHoras.renderHtml({
+        from: range.from,
+        to: range.to,
+        entries: data.calendarEntries,
+        fmt: formatRecordHours,
+      })}
+    </section>`
         : ""
     }
     <section class="records-person-report-section">
@@ -19329,6 +19347,21 @@ async function exportRecordsPersonReportPdf() {
       ],
     });
     y += 8;
+
+    if (window.CoordinacionCalendarioHoras && data.calendarEntries.length && range.from && range.to) {
+      sectionTitle("Calendario por funciones");
+      y = window.CoordinacionCalendarioHoras.drawPdf(doc, {
+        from: range.from,
+        to: range.to,
+        entries: data.calendarEntries,
+        fmt: formatRecordHours,
+        margin,
+        y,
+        pageHeight,
+        bottomMargin,
+      });
+      y += 8;
+    }
 
     sectionTitle("Detalle");
     y = drawNominaPdfTable(doc, {
