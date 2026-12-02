@@ -32,7 +32,7 @@
     <link rel="preconnect" href="https://esm.sh" />
     <link rel="preconnect" href="https://epbtoarkinvgcaewbtvs.supabase.co" />
     <link rel="stylesheet" href="./concilia-integrated.css?v=20261118-2" />
-    <link rel="stylesheet" href="./styles.css?v=20261130-14" />
+    <link rel="stylesheet" href="./styles.css?v=20261202-9" />
   </head>
   <body>
     <script>
@@ -3076,14 +3076,13 @@
                             <th><button type="button" class="sort-button" data-gestion-historial-sort-field="personal">Personal</button></th>
                             <th><button type="button" class="sort-button" data-gestion-historial-sort-field="fecha_alta">Alta</button></th>
                             <th><button type="button" class="sort-button" data-gestion-historial-sort-field="fecha_baja">Baja</button></th>
-                            <th><button type="button" class="sort-button" data-gestion-historial-sort-field="jornada">Jornada / Máx.</button></th>
-                            <th title="Coeficiente de temporalidad (‰)"><button type="button" class="sort-button" data-gestion-historial-sort-field="coeficiente">Coef. ‰</button></th>
+                            <th><button type="button" class="sort-button" data-gestion-historial-sort-field="jornada" title="Jornada / Máxima (coeficiente de temporalidad ‰)">Jornada</button></th>
                             <th><button type="button" class="sort-button" data-gestion-historial-sort-field="nomina">Nómina</button></th>
                           </tr>
                         </thead>
                         <tbody id="gestion-historial-table-body">
                           <tr>
-                            <td colspan="7" class="empty-state">Sin datos.</td>
+                            <td colspan="6" class="empty-state">Sin datos.</td>
                           </tr>
                         </tbody>
                       </table>
@@ -3225,18 +3224,13 @@
 
                 <div id="gestion-nominas-recientes-backdrop" class="panel-backdrop hidden"></div>
                 <aside id="gestion-nominas-recientes-panel" class="report-panel gestion-nominas-recientes-panel hidden">
-                  <div class="side-panel-header">
+                  <div class="side-panel-header gestion-nominas-recientes-header">
                     <div class="section-heading">
                       <p class="eyebrow">Gestión</p>
                       <h2>Últimas nóminas</h2>
                       <p id="gestion-nominas-recientes-summary">—</p>
                     </div>
-                    <button id="gestion-nominas-recientes-close-button" type="button" class="secondary-button">
-                      Cerrar
-                    </button>
-                  </div>
-                  <div class="gestion-nominas-recientes-controls">
-                    <label class="filter-field">
+                    <label class="filter-field gestion-nominas-recientes-count-field">
                       Mostrar últimas
                       <input id="gestion-nominas-recientes-count" type="number" min="1" max="50" value="5" />
                     </label>
@@ -3249,16 +3243,21 @@
                         Siguiente &rarr;
                       </button>
                     </div>
+                    <button id="gestion-nominas-recientes-close-button" type="button" class="secondary-button">
+                      Cerrar
+                    </button>
                   </div>
-                  <p id="gestion-nominas-recientes-meta" class="muted-text gestion-nomina-emitida-meta"></p>
-                  <div class="event-report-image-actions">
-                    <button id="gestion-nominas-recientes-copy" type="button" disabled>Copiar imagen</button>
-                    <button id="gestion-nominas-recientes-png" type="button" class="secondary-button" disabled>
-                      Descargar PNG
-                    </button>
-                    <button id="gestion-nominas-recientes-pdf" type="button" class="secondary-button" disabled>
-                      Descargar PDF
-                    </button>
+                  <div class="gestion-nominas-recientes-row">
+                    <p id="gestion-nominas-recientes-meta" class="muted-text gestion-nomina-emitida-meta"></p>
+                    <div class="event-report-image-actions">
+                      <button id="gestion-nominas-recientes-copy" type="button" disabled>Copiar imagen</button>
+                      <button id="gestion-nominas-recientes-png" type="button" class="secondary-button" disabled>
+                        Descargar PNG
+                      </button>
+                      <button id="gestion-nominas-recientes-pdf" type="button" class="secondary-button" disabled>
+                        Descargar PDF
+                      </button>
+                    </div>
                   </div>
                   <div class="event-report-image-preview">
                     <img id="gestion-nominas-recientes-preview" alt="Recibo de la nómina seleccionada" />
@@ -3267,21 +3266,24 @@
 
                 <div id="gestion-envio-nominas-backdrop" class="panel-backdrop hidden"></div>
                 <aside id="gestion-envio-nominas-panel" class="report-panel gestion-envio-nominas-panel hidden">
-                  <div class="side-panel-header">
+                  <div class="side-panel-header gestion-envio-nominas-header">
                     <div class="section-heading">
                       <p class="eyebrow">Gestión</p>
                       <h2>Enviar nóminas</h2>
                       <p id="gestion-envio-nominas-summary">Divide el PDF de nóminas por persona, lo cifra con su DNI y lo envía por Outlook.</p>
                     </div>
+                    <p id="gestion-envio-nominas-helper" class="muted-text gestion-envio-nominas-helper">Comprobando el ayudante local…</p>
                     <button id="gestion-envio-nominas-close-button" type="button" class="secondary-button">Cerrar</button>
                   </div>
-                  <p id="gestion-envio-nominas-helper" class="muted-text">Comprobando el ayudante local…</p>
                   <form id="gestion-envio-nominas-form" class="gestion-envio-nominas-form">
                     <div class="gestion-envio-nominas-row">
-                      <label class="filter-field">
+                      <div class="filter-field">
                         PDF con las nóminas
-                        <input id="gestion-envio-nominas-pdf" type="file" accept="application/pdf,.pdf" required />
-                      </label>
+                        <div id="gestion-envio-nominas-dropzone" class="gestion-envio-nominas-dropzone" tabindex="0" role="button" aria-label="Elegir el PDF con las nóminas">
+                          <span class="gestion-envio-nominas-dropzone-text">Arrastra aquí el PDF o haz clic</span>
+                          <input id="gestion-envio-nominas-pdf" type="file" accept="application/pdf,.pdf" hidden />
+                        </div>
+                      </div>
                       <label class="filter-field">
                         Tipo de documento
                         <input id="gestion-envio-nominas-tipo" type="text" value="Nómina" />
@@ -10799,7 +10801,7 @@
     <script src="./delitos-sexuales.js?v=20261118-7" defer></script>
     <script src="./word-a-pdf.js?v=20261117-1" defer></script>
     <script src="./rd723-anexo.js?v=20261118-3" defer></script>
-    <script src="./app.js?v=20261201-1" defer></script>
+    <script src="./app.js?v=20261202-4" defer></script>
     <script src="./programacion-carga.js?v=20261114-1" defer></script>
     <script src="./pasar-registros.js?v=20261125-9" defer></script>
   </body>
