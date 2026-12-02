@@ -23979,7 +23979,7 @@ function renderGestionHistorial(rows, desde = "", hasta = "") {
   syncGestionHistorialSortButtons();
   if (!rows.length) {
     gestionHistorialTableBody.innerHTML =
-      '<tr><td colspan="7" class="empty-state">Sin historiales en el intervalo.</td></tr>';
+      '<tr><td colspan="6" class="empty-state">Sin historiales en el intervalo.</td></tr>';
     return;
   }
 
@@ -23987,18 +23987,22 @@ function renderGestionHistorial(rows, desde = "", hasta = "") {
     .map((row) => {
       const jornada = row.jornada != null ? Number(row.jornada) : NaN;
       const maxima = row.jornada_maxima != null ? Number(row.jornada_maxima) : NaN;
-      let jornadaLabel = "";
-      if (Number.isFinite(jornada)) {
-        jornadaLabel = formatGestionHoras(jornada);
-        if (Number.isFinite(maxima) && maxima > 0) {
-          jornadaLabel += ` / ${formatGestionHoras(maxima)}`;
-        }
-      }
       let coef = "";
       if (row.coeficiente_temporalidad_miles != null) {
         coef = String(row.coeficiente_temporalidad_miles);
       } else if (Number.isFinite(jornada) && Number.isFinite(maxima) && maxima > 0) {
         coef = String(Math.round((jornada / maxima) * 1000));
+      }
+      // «xx/xx (coef.‰)»: jornada, máxima y coeficiente de temporalidad en una celda.
+      let jornadaLabel = "";
+      if (Number.isFinite(jornada)) {
+        jornadaLabel = formatGestionHoras(jornada);
+        if (Number.isFinite(maxima) && maxima > 0) {
+          jornadaLabel += `/${formatGestionHoras(maxima)}`;
+        }
+        if (coef) {
+          jornadaLabel += ` (${coef}‰)`;
+        }
       }
       const personalLabel = row.personal || (row.personal_id != null ? `ID ${row.personal_id}` : "");
       const editCell = currentAllowedPrivateTabs.has("historial")
@@ -24019,7 +24023,6 @@ function renderGestionHistorial(rows, desde = "", hasta = "") {
         <td>${escapeHtml(formatGestionDate(row.fecha_alta))}</td>
         <td>${escapeHtml(formatGestionDate(row.fecha_baja) || "—")}</td>
         <td class="num">${escapeHtml(jornadaLabel)}</td>
-        <td class="num">${escapeHtml(coef)}</td>
         <td>${estadoCell}</td>
       </tr>`;
     })
@@ -26314,6 +26317,7 @@ async function analyzeGestionEnvioNominas(event) {
   event.preventDefault();
   const file = gestionEnvioNominasEl("pdf").files?.[0];
   if (!file) {
+    window.alert("Arrastra o elige primero el PDF con las nóminas.");
     return;
   }
   const analyzeButton = gestionEnvioNominasEl("analizar");
@@ -26410,6 +26414,49 @@ function initGestionEnvioNominas() {
   });
   gestionEnvioNominasEl("close-button")?.addEventListener("click", closeGestionEnvioNominasPanel);
   gestionEnvioNominasEl("backdrop")?.addEventListener("click", closeGestionEnvioNominasPanel);
+  // Zona de arrastrar y soltar del PDF: el input de archivo sigue ahí, oculto.
+  const dropzone = gestionEnvioNominasEl("dropzone");
+  const pdfInput = gestionEnvioNominasEl("pdf");
+  if (dropzone && pdfInput) {
+    const texto = dropzone.querySelector(".gestion-envio-nominas-dropzone-text");
+    const refrescar = () => {
+      const file = pdfInput.files?.[0];
+      dropzone.classList.toggle("has-file", Boolean(file));
+      texto.textContent = file ? file.name : "Arrastra aquí el PDF o haz clic";
+    };
+    const aceptar = (file) => {
+      if (!file) return;
+      if (file.type !== "application/pdf" && !/\.pdf$/i.test(file.name)) {
+        window.alert("El archivo tiene que ser un PDF.");
+        return;
+      }
+      const transfer = new DataTransfer();
+      transfer.items.add(file);
+      pdfInput.files = transfer.files;
+      refrescar();
+    };
+    dropzone.addEventListener("click", () => pdfInput.click());
+    dropzone.addEventListener("keydown", (event) => {
+      if (event.key === "Enter" || event.key === " ") {
+        event.preventDefault();
+        pdfInput.click();
+      }
+    });
+    pdfInput.addEventListener("change", refrescar);
+    ["dragenter", "dragover"].forEach((name) =>
+      dropzone.addEventListener(name, (event) => {
+        event.preventDefault();
+        dropzone.classList.add("is-dragover");
+      })
+    );
+    ["dragleave", "drop"].forEach((name) =>
+      dropzone.addEventListener(name, () => dropzone.classList.remove("is-dragover"))
+    );
+    dropzone.addEventListener("drop", (event) => {
+      event.preventDefault();
+      aceptar(event.dataTransfer?.files?.[0]);
+    });
+  }
   gestionEnvioNominasEl("form")?.addEventListener("submit", (event) => {
     void analyzeGestionEnvioNominas(event);
   });
