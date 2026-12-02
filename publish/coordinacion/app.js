@@ -20394,6 +20394,15 @@ function clearRecordsBulkSelection() {
   renderRecordsTable();
 }
 
+// Tras aplicar una acción masiva se quitan las marcas, pero con el panel abierto la
+// columna de ticks se queda: sólo se oculta al cerrar el panel (clearRecordsBulkSelection).
+function resetRecordsBulkMarks() {
+  selectedRecordIds.clear();
+  recordsSelectionMode = isRecordsBulkPanelOpen();
+  updateRecordsBulkSelectionUi();
+  renderRecordsTable();
+}
+
 function clearRecordsBulkFields() {
   recordsBulkCurrentFilterActive = false;
   if (recordsBulkFieldSelect) {
@@ -20559,7 +20568,7 @@ async function applyRecordsBulkAssignment() {
     if (BILLING_REDIRECT_FIELD_TO_COLUMN[field]) {
       await applyRecordsBulkBillingRedirect(field, matches, newValue, supabase);
       await loadRecords();
-      clearRecordsBulkSelection();
+      resetRecordsBulkMarks();
       setStatus(`${config.label} actualizado en ${matches.length} registro${matches.length !== 1 ? "s" : ""}.`, "success");
       return;
     }
@@ -20629,7 +20638,7 @@ async function applyRecordsBulkAssignment() {
       if (error) throw error;
     }
     await loadRecords();
-    clearRecordsBulkSelection();
+    resetRecordsBulkMarks();
     if (changesSituacion) {
       void offerBajaIfIT(
         matches.filter((row) => String(row.situacion_id ?? "") !== String(newValue ?? "")),
@@ -21552,7 +21561,7 @@ async function confirmRecordsBulkBillingRedirect() {
     }
     closeRecordsBulkBillingRedirectPanel();
     await loadRecords({ force: true });
-    clearRecordsBulkSelection();
+    resetRecordsBulkMarks();
     setStatus(`Redirección de facturación actualizada en ${targets.length} registro${targets.length !== 1 ? "s" : ""}.`, "success");
   } catch (error) {
     setStatus(`No se pudo redirigir la facturación: ${error.message}`, "error");
@@ -23086,7 +23095,7 @@ async function confirmRecordsBulkSubstitution() {
     if (insertError) throw insertError;
 
     closeRecordsBulkSubstitutionPanel();
-    clearRecordsBulkSelection();
+    resetRecordsBulkMarks();
     await loadRecords();
     setStatus(
       `Sustituciones registradas (${reason.value}): ${aplicables.length} turno${aplicables.length !== 1 ? "s" : ""} cubierto${aplicables.length !== 1 ? "s" : ""} por ${sustitutoNombre}.`,
