@@ -3514,6 +3514,14 @@ details.settings-section[open] summary {
   min-height: 320px;
 }
 
+.access-dual-list select {
+  min-height: 0;
+}
+
+.access-user-form [hidden] {
+  display: none !important;
+}
+
 .dual-list-actions {
   display: flex;
   flex-direction: column;
