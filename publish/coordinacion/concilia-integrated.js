@@ -4143,8 +4143,8 @@
         .delete()
         .in("id", rows.map((row) => Number(row.id)));
       if (error) throw error;
+      // Se quitan las marcas pero la columna de ticks se queda mientras el panel siga abierto.
       selectedActivityRecordGeneratorIds = new Set();
-      activitiesRecordsSelectionMode = false;
       await loadActivities();
       setStatus(`${count} actividad${count === 1 ? "" : "es"} borrada${count === 1 ? "" : "s"}.`, "success");
     } catch (error) {
@@ -4292,8 +4292,10 @@
     }
 
     resetActivitiesBulkCurrentFilter();
+    // Se quitan las marcas pero la columna de ticks se queda mientras el panel siga abierto.
+    selectedActivityRecordGeneratorIds = new Set();
     await loadActivities();
-    setActivitiesRecordsSelectionMode(false);
+    renderActivitiesTable();
     setStatus(
       `Asignacion masiva aplicada a ${matches.length} actividad${matches.length === 1 ? "" : "es"}.`,
       "success"
