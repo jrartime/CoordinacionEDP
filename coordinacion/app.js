@@ -14062,7 +14062,8 @@ function openContractDetailPanel(contractId = "") {
   }
   if (contractDetailIdInput) {
     contractDetailIdInput.value = contract?.id ?? "";
-    contractDetailIdInput.readOnly = Boolean(contract);
+    // El ID lo asigna la base de datos (secuencia) y nunca se teclea.
+    contractDetailIdInput.readOnly = true;
   }
   if (contractDetailNameInput) {
     contractDetailNameInput.value = contract?.contrato || "";
@@ -14162,16 +14163,29 @@ function getContractPayload() {
 async function saveContract(event) {
   event?.preventDefault();
   const payload = getContractPayload();
-  if (!Number.isInteger(payload.id) || payload.id <= 0 || !payload.contrato) {
-    setContractsStatus("Indica ID y nombre de contrato.", "error");
+  if (!payload.contrato) {
+    setContractsStatus("Indica el nombre del contrato.", "error");
     return;
   }
 
   const supabase = await getSupabaseClient();
-  const { error } = await supabase.from("contratos").upsert(payload, { onConflict: "id" });
-  if (error) {
-    setContractsStatus(`No se pudo guardar el contrato: ${error.message}`, "error");
-    return;
+  if (currentEditingContractId) {
+    // Edición: update por ID, nunca upsert (un upsert pisaría otro contrato si el ID coincide).
+    payload.id = Number(currentEditingContractId);
+    const { error } = await supabase.from("contratos").update(payload).eq("id", payload.id);
+    if (error) {
+      setContractsStatus(`No se pudo guardar el contrato: ${error.message}`, "error");
+      return;
+    }
+  } else {
+    // Alta: sin ID, lo asigna la base de datos y no puede repetirse.
+    delete payload.id;
+    const { data, error } = await supabase.from("contratos").insert(payload).select("id").single();
+    if (error) {
+      setContractsStatus(`No se pudo guardar el contrato: ${error.message}`, "error");
+      return;
+    }
+    payload.id = data.id;
   }
 
   currentEditingContractId = String(payload.id);
