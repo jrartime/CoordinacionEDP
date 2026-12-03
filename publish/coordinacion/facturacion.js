@@ -1294,6 +1294,7 @@
     el.generationPreview.disabled = disabled;
     el.generationWeekly.disabled = disabled;
     el.generationCenter.disabled = disabled;
+    el.generationCalendar.disabled = disabled;
   }
 
   function renderBillingGeneration() {
@@ -1303,6 +1304,7 @@
     el.generationPreview.disabled = !generation?.groups.length;
     el.generationWeekly.disabled = !generation?.groups.length;
     el.generationCenter.disabled = !generation?.groups.length;
+    el.generationCalendar.disabled = !generation?.groups.length;
     if (!generation) {
       // Sin esto, cambiar una tarifa en Configuración deja en pantalla
       // el cálculo anterior (ya obsoleto) sin ningún aviso: parece que el
@@ -1361,6 +1363,7 @@
     el.generationPreview.disabled = !getSelectedGenerationGroups().length;
     el.generationWeekly.disabled = !getSelectedGenerationGroups().length;
     el.generationCenter.disabled = !getSelectedGenerationGroups().length;
+    el.generationCalendar.disabled = !getSelectedGenerationGroups().length;
     renderGenerationSelectionSummary();
   }
 
@@ -1546,6 +1549,78 @@
         </div>
       `).join("")}
     `;
+    el.preparationPreviewDialog.showModal();
+  }
+
+  // Calendario del periodo (Desde-Hasta) con las horas de cada día por
+  // función y, al final, el total de horas por función. Sale de
+  // group.records de los grupos marcados; un panel de instalaciones permite
+  // quedarse con todas o solo con algunas. No guarda nada.
+  function previewGenerationCalendar() {
+    const generation = state.generation;
+    const selectedGroups = getSelectedGenerationGroups();
+    if (!generation || !selectedGroups.length || !el.preparationPreviewDialog) return;
+    const fmt = (value) => hoursFmt.format(value);
+    const severalContracts = new Set(selectedGroups.map((g) => g.contrato)).size > 1;
+    const entries = [];
+    const installations = new Map();
+    selectedGroups.forEach((group) => {
+      const label = severalContracts ? `${group.contrato} · ${group.funcion}` : group.funcion;
+      group.records.forEach((record) => {
+        installations.set(record.instalacionKey, record.instalacion);
+        entries.push({ fecha: record.fecha, label, horas: record.total, instalacionKey: record.instalacionKey });
+      });
+    });
+    const installationList = Array.from(installations.entries())
+      .map(([key, name]) => ({ key, name }))
+      .sort((a, b) => a.name.localeCompare(b.name, "es"));
+    const chosen = new Set(installationList.map((i) => i.key));
+    const calendarApi = window.CoordinacionCalendarioHoras;
+
+    el.preparationPreviewBody.innerHTML = `
+      <p class="muted-text">Horas por día y función del periodo ${escapeHtml(formatDate(generation.from))} – ${escapeHtml(formatDate(generation.to))}, de los grupos marcados. Esto no guarda nada.</p>
+      <details class="facturacion-calendar-installations" open>
+        <summary><strong>Instalaciones</strong> <span data-calendar-count class="muted-text"></span></summary>
+        <div class="facturacion-preview-toolbar">
+          <button type="button" class="secondary-button" data-calendar-all>Todas</button>
+          <button type="button" class="secondary-button" data-calendar-none>Ninguna</button>
+        </div>
+        <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:2px 12px;max-height:180px;overflow:auto;">
+          ${installationList.map((i) => `<label style="display:flex;gap:6px;align-items:center;font-size:0.8rem;"><input type="checkbox" data-calendar-installation="${escapeHtml(i.key)}" checked /> ${escapeHtml(i.name)}</label>`).join("")}
+        </div>
+      </details>
+      <div data-calendar-output></div>
+    `;
+    const output = el.preparationPreviewBody.querySelector("[data-calendar-output]");
+    const count = el.preparationPreviewBody.querySelector("[data-calendar-count]");
+    const boxes = Array.from(el.preparationPreviewBody.querySelectorAll("[data-calendar-installation]"));
+    const redraw = () => {
+      count.textContent = `${chosen.size} de ${installationList.length} seleccionadas`;
+      output.innerHTML = chosen.size
+        ? calendarApi.renderHtml({
+          from: generation.from,
+          to: generation.to,
+          entries: entries.filter((entry) => chosen.has(entry.instalacionKey)),
+          fmt,
+        })
+        : '<p class="empty-state">Elige al menos una instalación.</p>';
+    };
+    boxes.forEach((box) => box.addEventListener("change", () => {
+      if (box.checked) chosen.add(box.dataset.calendarInstallation);
+      else chosen.delete(box.dataset.calendarInstallation);
+      redraw();
+    }));
+    el.preparationPreviewBody.querySelector("[data-calendar-all]").addEventListener("click", () => {
+      installationList.forEach((i) => chosen.add(i.key));
+      boxes.forEach((box) => { box.checked = true; });
+      redraw();
+    });
+    el.preparationPreviewBody.querySelector("[data-calendar-none]").addEventListener("click", () => {
+      chosen.clear();
+      boxes.forEach((box) => { box.checked = false; });
+      redraw();
+    });
+    redraw();
     el.preparationPreviewDialog.showModal();
   }
 
@@ -2507,7 +2582,14 @@
         const fixed = bucket.tipoPrecio === "mes" || bucket.tipoPrecio === "global";
         return {
           ...bucket,
-          subtotal: fixed ? (bucket.precioDia ?? 0) : bucket.importeSum,
+          // Con tarifa por hora se calcula sobre las horas totales de la
+          // función (igual que la base imponible de la cabecera) y no sumando
+          // los importes de línea: cada uno está redondeado a céntimos en BD
+          // y, con cientos de registros, el error acumulado desfasaba el
+          // subtotal respecto a la base (13.049,65 frente a 13.049,71).
+          subtotal: fixed
+            ? (bucket.precioDia ?? 0)
+            : Math.round((bucket.diurnal * (bucket.precioDia ?? 0) + bucket.nocturnal * (bucket.precioNoche ?? bucket.precioDia ?? 0)) * 100) / 100,
           installations: Array.from(bucket.installations.values()).sort((a, b) => a.instalacion.localeCompare(b.instalacion, "es")),
           weeks: Array.from(bucket.weeks.values()).sort((a, b) => a.instalacion.localeCompare(b.instalacion, "es") || a.week - b.week),
         };
@@ -3328,6 +3410,7 @@
     el.generationPreview.addEventListener("click", previewGenerationClustering);
     el.generationWeekly.addEventListener("click", previewGenerationWeekly);
     el.generationCenter.addEventListener("click", previewGenerationByCenter);
+    el.generationCalendar.addEventListener("click", previewGenerationCalendar);
     el.preparationPreviewBody.addEventListener("click", (event) => {
       if (event.target.closest("[data-download-weekly-pdf]")) {
         void exportWeeklyBreakdownPdf();
@@ -3573,6 +3656,7 @@
       generationPreview: q("#facturacion-generation-preview"),
       generationWeekly: q("#facturacion-generation-weekly"),
       generationCenter: q("#facturacion-generation-center"),
+      generationCalendar: q("#facturacion-generation-calendar"),
       generationSummary: q("#facturacion-generation-summary"),
       generationAlerts: q("#facturacion-generation-alerts"),
       generationBody: q("#facturacion-generation-body"),

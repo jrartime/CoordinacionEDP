@@ -14064,7 +14064,8 @@ function openContractDetailPanel(contractId = "") {
   }
   if (contractDetailIdInput) {
     contractDetailIdInput.value = contract?.id ?? "";
-    contractDetailIdInput.readOnly = Boolean(contract);
+    // El ID lo asigna la base de datos (secuencia) y nunca se teclea.
+    contractDetailIdInput.readOnly = true;
   }
   if (contractDetailNameInput) {
     contractDetailNameInput.value = contract?.contrato || "";
@@ -14164,16 +14165,29 @@ function getContractPayload() {
 async function saveContract(event) {
   event?.preventDefault();
   const payload = getContractPayload();
-  if (!Number.isInteger(payload.id) || payload.id <= 0 || !payload.contrato) {
-    setContractsStatus("Indica ID y nombre de contrato.", "error");
+  if (!payload.contrato) {
+    setContractsStatus("Indica el nombre del contrato.", "error");
     return;
   }
 
   const supabase = await getSupabaseClient();
-  const { error } = await supabase.from("contratos").upsert(payload, { onConflict: "id" });
-  if (error) {
-    setContractsStatus(`No se pudo guardar el contrato: ${error.message}`, "error");
-    return;
+  if (currentEditingContractId) {
+    // Edición: update por ID, nunca upsert (un upsert pisaría otro contrato si el ID coincide).
+    payload.id = Number(currentEditingContractId);
+    const { error } = await supabase.from("contratos").update(payload).eq("id", payload.id);
+    if (error) {
+      setContractsStatus(`No se pudo guardar el contrato: ${error.message}`, "error");
+      return;
+    }
+  } else {
+    // Alta: sin ID, lo asigna la base de datos y no puede repetirse.
+    delete payload.id;
+    const { data, error } = await supabase.from("contratos").insert(payload).select("id").single();
+    if (error) {
+      setContractsStatus(`No se pudo guardar el contrato: ${error.message}`, "error");
+      return;
+    }
+    payload.id = data.id;
   }
 
   currentEditingContractId = String(payload.id);
@@ -18947,6 +18961,7 @@ function buildPersonReportData(rows) {
 
   const dailyMap = new Map();
   const detailRows = [];
+  const calendarEntries = [];
   let totalHoras = 0;
   let bolsaEntrada = 0;
   let bolsaSalida = 0;
@@ -18963,6 +18978,9 @@ function buildPersonReportData(rows) {
     bolsaEntrada += Number(row.bolsa_entrada) || 0;
     bolsaSalida += Number(row.bolsa_salida) || 0;
 
+    if (!esPnr(row) && horas) {
+      calendarEntries.push({ fecha, label: String(row.funcion || "").trim() || "Sin función", horas });
+    }
     detailRows.push({
       fecha,
       puesto,
@@ -19037,6 +19055,7 @@ function buildPersonReportData(rows) {
     summaryRows,
     summaryTotals,
     detailRows,
+    calendarEntries,
     totalHoras,
     bolsaEntrada,
     bolsaSalida,
@@ -19228,6 +19247,19 @@ function renderPersonReportPreview(data, range) {
     ${
       data.horasCompartidas
         ? `<p class="records-report-preview-bolsa-note">${escapeHtml(personReportSharedNote(data))}</p>`
+        : ""
+    }
+    ${
+      window.CoordinacionCalendarioHoras && data.calendarEntries.length && range.from && range.to
+        ? `<section class="records-person-report-section">
+      <div class="records-person-report-section-head"><h3>Calendario por funciones</h3></div>
+      ${window.CoordinacionCalendarioHoras.renderHtml({
+        from: range.from,
+        to: range.to,
+        entries: data.calendarEntries,
+        fmt: formatRecordHours,
+      })}
+    </section>`
         : ""
     }
     <section class="records-person-report-section">
@@ -19436,6 +19468,21 @@ async function exportRecordsPersonReportPdf() {
       ],
     });
     y += 8;
+
+    if (window.CoordinacionCalendarioHoras && data.calendarEntries.length && range.from && range.to) {
+      sectionTitle("Calendario por funciones");
+      y = window.CoordinacionCalendarioHoras.drawPdf(doc, {
+        from: range.from,
+        to: range.to,
+        entries: data.calendarEntries,
+        fmt: formatRecordHours,
+        margin,
+        y,
+        pageHeight,
+        bottomMargin,
+      });
+      y += 8;
+    }
 
     sectionTitle("Detalle");
     y = drawNominaPdfTable(doc, {
@@ -20501,6 +20548,15 @@ function clearRecordsBulkSelection() {
   renderRecordsTable();
 }
 
+// Tras aplicar una acción masiva se quitan las marcas, pero con el panel abierto la
+// columna de ticks se queda: sólo se oculta al cerrar el panel (clearRecordsBulkSelection).
+function resetRecordsBulkMarks() {
+  selectedRecordIds.clear();
+  recordsSelectionMode = isRecordsBulkPanelOpen();
+  updateRecordsBulkSelectionUi();
+  renderRecordsTable();
+}
+
 function clearRecordsBulkFields() {
   recordsBulkCurrentFilterActive = false;
   if (recordsBulkFieldSelect) {
@@ -20666,7 +20722,7 @@ async function applyRecordsBulkAssignment() {
     if (BILLING_REDIRECT_FIELD_TO_COLUMN[field]) {
       await applyRecordsBulkBillingRedirect(field, matches, newValue, supabase);
       await loadRecords();
-      clearRecordsBulkSelection();
+      resetRecordsBulkMarks();
       setStatus(`${config.label} actualizado en ${matches.length} registro${matches.length !== 1 ? "s" : ""}.`, "success");
       return;
     }
@@ -20736,7 +20792,7 @@ async function applyRecordsBulkAssignment() {
       if (error) throw error;
     }
     await loadRecords();
-    clearRecordsBulkSelection();
+    resetRecordsBulkMarks();
     if (changesSituacion) {
       void offerBajaIfIT(
         matches.filter((row) => String(row.situacion_id ?? "") !== String(newValue ?? "")),
@@ -21659,7 +21715,7 @@ async function confirmRecordsBulkBillingRedirect() {
     }
     closeRecordsBulkBillingRedirectPanel();
     await loadRecords({ force: true });
-    clearRecordsBulkSelection();
+    resetRecordsBulkMarks();
     setStatus(`Redirección de facturación actualizada en ${targets.length} registro${targets.length !== 1 ? "s" : ""}.`, "success");
   } catch (error) {
     setStatus(`No se pudo redirigir la facturación: ${error.message}`, "error");
@@ -23193,7 +23249,7 @@ async function confirmRecordsBulkSubstitution() {
     if (insertError) throw insertError;
 
     closeRecordsBulkSubstitutionPanel();
-    clearRecordsBulkSelection();
+    resetRecordsBulkMarks();
     await loadRecords();
     setStatus(
       `Sustituciones registradas (${reason.value}): ${aplicables.length} turno${aplicables.length !== 1 ? "s" : ""} cubierto${aplicables.length !== 1 ? "s" : ""} por ${sustitutoNombre}.`,

@@ -6918,6 +6918,7 @@
                   <button id="facturacion-generation-preview" type="button" class="secondary-button" disabled>Vista previa de agrupación</button>
                   <button id="facturacion-generation-weekly" type="button" class="secondary-button" disabled>Desglose por semanas</button>
                   <button id="facturacion-generation-center" type="button" class="secondary-button" disabled>Desglose por centros</button>
+                  <button id="facturacion-generation-calendar" type="button" class="secondary-button" disabled>Calendario de horas</button>
                   <button id="facturacion-generation-save" type="button" class="secondary-button" disabled>Guardar preparación</button>
                   <button id="facturacion-generation-pdf" type="button" class="warm-button" disabled>Descargar PDF</button>
                 </div>
@@ -9903,7 +9904,7 @@
                   <div class="detail-form-section-grid">
                     <label>
                       ID
-                      <input id="contract-detail-id" type="number" step="1" required />
+                      <input id="contract-detail-id" type="number" step="1" placeholder="Automático" readonly />
                     </label>
                     <label>
                       Contrato
@@ -10800,16 +10801,18 @@
     <script src="./config.js" defer></script>
     <script src="../shared/supabase-client.js" defer></script>
     <script src="../shared/auth.js" defer></script>
+    <script src="../shared/date-limits.js?v=20261202-1" defer></script>
     <script src="./list-scroll-keeper.js?v=20260930-1" defer></script>
     <script src="./suggest-keyboard.js?v=20261113-1" defer></script>
     <script src="./concilia-integrated.js?v=20261130-2" defer></script>
+    <script src="./calendario-horas.js?v=20261202-1" defer></script>
     <script src="./facturacion.js?v=20261203-1" defer></script>
     <script src="./formacion.js?v=20261020-3" defer></script>
     <script src="./reconocimientos.js?v=20261118-1" defer></script>
     <script src="./delitos-sexuales.js?v=20261118-7" defer></script>
     <script src="./word-a-pdf.js?v=20261117-1" defer></script>
     <script src="./rd723-anexo.js?v=20261118-3" defer></script>
-    <script src="./app.js?v=20261202-4" defer></script>
+    <script src="./app.js?v=20261203-1" defer></script>
     <script src="./programacion-carga.js?v=20261114-1" defer></script>
     <script src="./pasar-registros.js?v=20261125-9" defer></script>
   </body>
