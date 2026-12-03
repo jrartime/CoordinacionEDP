@@ -9821,7 +9821,9 @@
               </label>
               <fieldset class="full-width">
                 <legend>Pestañas visibles</legend>
-                <div id="access-user-tabs" class="checkbox-grid access-tabs-grid">
+                <p class="muted-text">Haz doble clic para mover una pestaña entre ambas listas. Un admin ve todas.</p>
+                <div class="dual-list access-dual-list" data-access-dual="tabs"></div>
+                <div id="access-user-tabs" class="checkbox-grid access-tabs-grid" hidden>
                   <label class="checkbox-item">
                     <input type="checkbox" name="access_tabs" value="programming" />
                     <span>Programación</span>
@@ -9856,10 +9858,16 @@
                   </label>
                 </div>
               </fieldset>
-              <label class="full-width">
-                Contratos asignados
-                <select id="access-user-contracts" multiple size="10"></select>
-              </label>
+              <fieldset class="full-width">
+                <legend>Contratos asignados</legend>
+                <p class="muted-text">Haz doble clic para mover un contrato entre ambas listas.</p>
+                <label class="contract-assignment-filter">
+                  Filtrar contratos
+                  <input type="search" placeholder="Nombre del contrato" data-access-dual-filter="contracts" data-snapshot-ignore />
+                </label>
+                <select id="access-user-contracts" multiple size="10" hidden></select>
+                <div class="dual-list access-dual-list" data-access-dual="contracts"></div>
+              </fieldset>
               <div class="detail-actions">
                 <button id="access-user-delete-button" type="button" class="danger-button tooltip-button hidden" aria-label="Eliminar usuario">
                   Eliminar

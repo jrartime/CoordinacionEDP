@@ -2159,7 +2159,9 @@ function getFormSnapshot(form) {
     return "";
   }
 
-  const fields = Array.from(form.querySelectorAll("input, select, textarea")).map((field) => {
+  const fields = Array.from(form.querySelectorAll("input, select, textarea"))
+    .filter((field) => !field.hasAttribute("data-snapshot-ignore"))
+    .map((field) => {
     const key = field.id || field.name || field.type;
     if (field.type === "checkbox" || field.type === "radio") {
       return [key, field.checked];
@@ -15364,6 +15366,7 @@ function renderAccessTabOptions(selectedTabKeys = new Set()) {
       `
     )
     .join("");
+  renderAccessDualList("tabs");
 }
 
 async function loadAccessTabCatalog(supabase) {
@@ -15417,6 +15420,110 @@ function renderAccessFormContractOptions(selectedContractIds = new Set()) {
       `
     )
     .join("");
+  renderAccessDualList("contracts");
+}
+
+function getAccessDualItems(kind) {
+  if (kind === "tabs") {
+    return Array.from(accessUserTabsContainer?.querySelectorAll('input[name="access_tabs"]') || []).map((input) => ({
+      value: input.value,
+      label: input.closest("label")?.textContent.trim() || input.value,
+      assigned: input.checked,
+    }));
+  }
+  return Array.from(accessUserContractsSelect?.options || []).map((option) => ({
+    value: option.value,
+    label: option.textContent.trim(),
+    assigned: option.selected,
+  }));
+}
+
+function setAccessDualAssigned(kind, values, assigned) {
+  const wanted = new Set(values);
+  if (kind === "tabs") {
+    accessUserTabsContainer?.querySelectorAll('input[name="access_tabs"]').forEach((input) => {
+      if (wanted.has(input.value)) {
+        input.checked = assigned;
+      }
+    });
+    return;
+  }
+  Array.from(accessUserContractsSelect?.options || []).forEach((option) => {
+    if (wanted.has(option.value)) {
+      option.selected = assigned;
+    }
+  });
+}
+
+// Lista doble (Disponible / Asignado). El estado vive en los controles ocultos
+// (casillas de pestañas, select de contratos): así el guardado y la detección de
+// cambios sin guardar siguen leyendo lo mismo de siempre.
+function renderAccessDualList(kind) {
+  const host = accessUserForm?.querySelector(`[data-access-dual="${kind}"]`);
+  if (!host) {
+    return;
+  }
+  const term = (accessUserForm.querySelector(`[data-access-dual-filter="${kind}"]`)?.value || "").trim().toLowerCase();
+  const items = getAccessDualItems(kind).filter((item) => !term || item.label.toLowerCase().includes(term));
+  const options = (list) =>
+    list
+      .map((item) => `<option value="${escapeHtml(item.value)}">${escapeHtml(item.label)}</option>`)
+      .join("");
+  const size = kind === "tabs" ? 8 : 12;
+  host.innerHTML = `
+    <section>
+      <h5>Disponible</h5>
+      <select multiple size="${size}" data-access-dual-list="available" data-snapshot-ignore>${options(items.filter((item) => !item.assigned))}</select>
+    </section>
+    <div class="dual-list-actions" aria-label="Mover entre listas">
+      <button type="button" data-access-dual-move="add" aria-label="Asignar" title="Asignar">&gt;</button>
+      <button type="button" class="secondary-button" data-access-dual-move="remove" aria-label="Quitar" title="Quitar">&lt;</button>
+    </div>
+    <section>
+      <h5>Asignado</h5>
+      <select multiple size="${size}" data-access-dual-list="assigned" data-snapshot-ignore>${options(items.filter((item) => item.assigned))}</select>
+    </section>
+  `;
+}
+
+function moveAccessDual(kind, values, assign) {
+  if (!values.length) {
+    return;
+  }
+  setAccessDualAssigned(kind, values, assign);
+  renderAccessDualList(kind);
+}
+
+function bindAccessDualLists() {
+  accessUserForm?.addEventListener("click", (event) => {
+    const button = event.target.closest("[data-access-dual-move]");
+    const host = button?.closest("[data-access-dual]");
+    if (!host) {
+      return;
+    }
+    const assign = button.dataset.accessDualMove === "add";
+    const source = host.querySelector(`[data-access-dual-list="${assign ? "available" : "assigned"}"]`);
+    moveAccessDual(
+      host.dataset.accessDual,
+      Array.from(source?.selectedOptions || []).map((option) => option.value),
+      assign
+    );
+  });
+  accessUserForm?.addEventListener("dblclick", (event) => {
+    const option = event.target.closest("option");
+    const list = option?.closest("[data-access-dual-list]");
+    const host = option?.closest("[data-access-dual]");
+    if (!list || !host) {
+      return;
+    }
+    moveAccessDual(host.dataset.accessDual, [option.value], list.dataset.accessDualList === "available");
+  });
+  accessUserForm?.addEventListener("input", (event) => {
+    const kind = event.target.dataset?.accessDualFilter;
+    if (kind) {
+      renderAccessDualList(kind);
+    }
+  });
 }
 
 async function loadCurrentAccessRole() {
@@ -37515,6 +37622,7 @@ async function init() {
   accessUserForm?.addEventListener("submit", (event) => {
     void saveAccessUserFromForm(event);
   });
+  bindAccessDualLists();
   accessUserClearButton?.addEventListener("click", closeAccessUserPanel);
   accessUserDeleteButton?.addEventListener("click", () => {
     const userId = accessUserIdInput?.value.trim() || "";
