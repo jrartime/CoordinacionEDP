@@ -2582,7 +2582,14 @@
         const fixed = bucket.tipoPrecio === "mes" || bucket.tipoPrecio === "global";
         return {
           ...bucket,
-          subtotal: fixed ? (bucket.precioDia ?? 0) : bucket.importeSum,
+          // Con tarifa por hora se calcula sobre las horas totales de la
+          // función (igual que la base imponible de la cabecera) y no sumando
+          // los importes de línea: cada uno está redondeado a céntimos en BD
+          // y, con cientos de registros, el error acumulado desfasaba el
+          // subtotal respecto a la base (13.049,65 frente a 13.049,71).
+          subtotal: fixed
+            ? (bucket.precioDia ?? 0)
+            : Math.round((bucket.diurnal * (bucket.precioDia ?? 0) + bucket.nocturnal * (bucket.precioNoche ?? bucket.precioDia ?? 0)) * 100) / 100,
           installations: Array.from(bucket.installations.values()).sort((a, b) => a.instalacion.localeCompare(b.instalacion, "es")),
           weeks: Array.from(bucket.weeks.values()).sort((a, b) => a.instalacion.localeCompare(b.instalacion, "es") || a.week - b.week),
         };
