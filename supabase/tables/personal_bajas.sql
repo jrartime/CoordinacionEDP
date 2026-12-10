@@ -163,9 +163,29 @@ end $$;
 create unique index if not exists personal_bajas_proceso_uidx
   on public.personal_bajas (proceso) where proceso is not null;
 
+-- Fijos discontinuos: una baja que se reabre tras un periodo de inactividad es el MISMO proceso
+-- de la mutua, pero hay que abrirla de nuevo (otra fila, otras fechas). `continuacion_de` enlaza
+-- la fila nueva con la anterior para que los indicadores la cuenten como una sola baja. El proceso
+-- sigue siendo único: lo lleva la baja de origen y la continuación lo hereda en la vista.
+alter table public.personal_bajas
+  add column if not exists continuacion_de bigint references public.personal_bajas(id) on delete set null;
+
+alter table public.personal_bajas
+  drop constraint if exists personal_bajas_continuacion_no_propia;
+alter table public.personal_bajas
+  add constraint personal_bajas_continuacion_no_propia check (continuacion_de is null or continuacion_de <> id);
+
+create index if not exists personal_bajas_continuacion_de_idx
+  on public.personal_bajas (continuacion_de) where continuacion_de is not null;
+
 drop view if exists public.personal_bajas_detalle;
 
 create or replace view public.personal_bajas_detalle as
+with recursive raiz as (
+  select b0.id, b0.id as raiz_id from public.personal_bajas b0 where b0.continuacion_de is null
+  union all
+  select b1.id, r.raiz_id from public.personal_bajas b1 join raiz r on b1.continuacion_de = r.id
+)
 select
   b.id,
   b.personal_id,
@@ -191,14 +211,21 @@ select
   b.proceso,
   b.fecha_hecho_causante,
   b.recaida,
-  b.motivo_alta
+  b.motivo_alta,
+  b.continuacion_de,
+  r.raiz_id as baja_origen_id,
+  o.proceso as proceso_origen
 from public.personal_bajas b
 left join public.personal p
   on p.id = b.personal_id
 left join public.personal_bajas_tipo bt
   on bt.id = b.tipo_id
 left join public.personal_bajas_lugar bl
-  on bl.id = b.lugar_id;
+  on bl.id = b.lugar_id
+left join raiz r
+  on r.id = b.id
+left join public.personal_bajas o
+  on o.id = r.raiz_id;
 
 alter view public.personal_bajas_detalle set (security_invoker = true);
 
