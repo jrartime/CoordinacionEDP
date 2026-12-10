@@ -33809,7 +33809,7 @@ async function applyHistorialBulkAssignment() {
 const BAJAS_TABLE = "personal_bajas";
 const BAJAS_DETAIL_VIEW = "personal_bajas_detalle";
 const BAJAS_DETAIL_SELECT =
-  "id,personal_id,personal,dni,tipo_id,tipo,sin_nomina_empresa,lugar_id,lugar,fecha_inicio,fecha_fin,dias,en_curso,con_parte_baja,ingreso_hospitalario,observacion,proceso,fecha_hecho_causante,recaida,motivo_alta";
+  "id,personal_id,personal,dni,tipo_id,tipo,sin_nomina_empresa,lugar_id,lugar,fecha_inicio,fecha_fin,dias,en_curso,con_parte_baja,ingreso_hospitalario,observacion,proceso,fecha_hecho_causante,recaida,motivo_alta,continuacion_de,baja_origen_id,proceso_origen";
 const PERMISOS_TABLE = "personal_permisos";
 const PERMISOS_DETAIL_VIEW = "personal_permisos_detalle";
 const PERMISOS_DETAIL_SELECT =
@@ -33842,6 +33842,7 @@ const bajasDetailProceso = document.querySelector("#bajas-detail-proceso");
 const bajasDetailFechaHechoCausante = document.querySelector("#bajas-detail-fecha-hecho-causante");
 const bajasDetailRecaida = document.querySelector("#bajas-detail-recaida");
 const bajasDetailMotivoAlta = document.querySelector("#bajas-detail-motivo-alta");
+const bajasDetailContinuacion = document.querySelector("#bajas-detail-continuacion");
 const bajasDeleteButton = document.querySelector("#bajas-delete-button");
 const bajasCancelButton = document.querySelector("#bajas-cancel-button");
 const bajasPanelAviso = document.querySelector("#bajas-panel-aviso");
@@ -34277,7 +34278,7 @@ function renderBajasTable(rows) {
     .map((row) => {
       const cells = [
         row.personal || (row.personal_id != null ? `ID ${row.personal_id}` : ""),
-        row.tipo || "",
+        `${row.tipo || ""}${row.continuacion_de != null ? " (continuación)" : ""}`,
         row.lugar || "",
         formatDisplayDate(row.fecha_inicio),
         formatDisplayDate(row.fecha_fin),
@@ -34650,6 +34651,7 @@ function resetBajasForm() {
   clearPanelFormValidationError(bajasForm);
   if (bajasIdInput) bajasIdInput.value = "";
   clearPersonalPicker("bajas-detail");
+  fillBajasContinuacionSelect([], "");
   if (bajasDetailConParteBaja) bajasDetailConParteBaja.checked = true;
   bajasDeleteButton?.classList.add("hidden");
   bajasPanelAviso?.classList.add("hidden");
@@ -34746,6 +34748,57 @@ async function offerBajaIfIT(rows, situacionId) {
   }
 }
 
+// Fijos discontinuos: la baja que se reabre tras un periodo de inactividad es el mismo proceso
+// de la mutua pero una fila nueva. Se enlaza con la anterior para que cuente como una sola.
+// Se ofrecen las bajas anteriores de esa persona que terminaron con «cese temporal» (y la ya
+// elegida, aunque no lo cumpliera, para no perderla al editar).
+function fillBajasContinuacionSelect(candidatas, seleccionada) {
+  if (!bajasDetailContinuacion) return;
+  const opciones = ['<option value="">No, es una baja nueva</option>'];
+  for (const baja of candidatas) {
+    const fin = baja.fecha_fin ? formatDisplayDate(baja.fecha_fin) : "en curso";
+    const proceso = baja.proceso ? ` · ${baja.proceso}` : "";
+    opciones.push(
+      `<option value="${escapeHtml(baja.id)}">${escapeHtml(formatDisplayDate(baja.fecha_inicio))} a ${escapeHtml(fin)}${escapeHtml(proceso)}</option>`
+    );
+  }
+  bajasDetailContinuacion.innerHTML = opciones.join("");
+  bajasDetailContinuacion.value = seleccionada ? String(seleccionada) : "";
+}
+
+let bajasContinuacionPeticion = 0;
+async function refreshBajasContinuacionOptions(seleccionada = null) {
+  if (!bajasDetailContinuacion) return;
+  const actual = seleccionada ?? bajasDetailContinuacion.value ?? "";
+  const personalId = document.querySelector("#bajas-detail-personal-id")?.value || "";
+  const inicio = bajasDetailFechaInicio?.value || "";
+  const editingId = bajasIdInput?.value || "";
+  const peticion = ++bajasContinuacionPeticion;
+  if (!personalId) {
+    fillBajasContinuacionSelect([], "");
+    return;
+  }
+  try {
+    const supabase = await getSupabaseClient();
+    const { data, error } = await supabase
+      .from(BAJAS_DETAIL_VIEW)
+      .select("id,fecha_inicio,fecha_fin,proceso,motivo_alta")
+      .eq("personal_id", personalId)
+      .order("fecha_inicio", { ascending: false });
+    if (error) throw error;
+    if (peticion !== bajasContinuacionPeticion) return;
+    const candidatas = (data ?? []).filter(
+      (baja) =>
+        String(baja.id) !== String(editingId) &&
+        (!inicio || baja.fecha_inicio < inicio) &&
+        (baja.motivo_alta === "cese_temporal" || String(baja.id) === String(actual))
+    );
+    fillBajasContinuacionSelect(candidatas, candidatas.some((b) => String(b.id) === String(actual)) ? actual : "");
+  } catch (error) {
+    console.warn("No se pudieron cargar las bajas que se pueden continuar:", error);
+  }
+}
+
 function fillBajasForm(row) {
   if (!row) return;
   bajasIdInput.value = row.id;
@@ -34765,6 +34818,7 @@ function fillBajasForm(row) {
   if (bajasDetailFechaHechoCausante) bajasDetailFechaHechoCausante.value = row.fecha_hecho_causante || "";
   if (bajasDetailRecaida) bajasDetailRecaida.value = row.recaida == null ? "" : String(row.recaida);
   if (bajasDetailMotivoAlta) bajasDetailMotivoAlta.value = row.motivo_alta || "";
+  void refreshBajasContinuacionOptions(row.continuacion_de != null ? String(row.continuacion_de) : "");
 }
 
 async function openBajasPanel(row = null) {
@@ -34810,6 +34864,7 @@ async function saveBajas(event) {
     fecha_hecho_causante: bajasDetailFechaHechoCausante?.value || null,
     recaida: bajasDetailRecaida?.value ? bajasDetailRecaida.value === "true" : null,
     motivo_alta: bajasDetailMotivoAlta?.value || null,
+    continuacion_de: bajasDetailContinuacion?.value ? Number(bajasDetailContinuacion.value) : null,
   };
 
   clearPanelFormValidationError(bajasForm);
@@ -38430,7 +38485,9 @@ async function init() {
     inputId: "bajas-detail-personal-input",
     hiddenId: "bajas-detail-personal-id",
     suggestionsId: "bajas-detail-personal-suggestions",
+    onChange: () => void refreshBajasContinuacionOptions(""),
   });
+  bajasDetailFechaInicio?.addEventListener("change", () => void refreshBajasContinuacionOptions());
   bajasTableBody?.addEventListener("click", (event) => {
     const editButton = event.target.closest("[data-bajas-edit]");
     const id = editButton?.dataset.bajasEdit || event.target.closest("[data-bajas-id]")?.dataset.bajasId;
