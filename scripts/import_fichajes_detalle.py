@@ -46,7 +46,9 @@ import urllib.request
 from datetime import date, datetime, time as dtime
 from pathlib import Path
 
-DEFAULT_SUPABASE_URL = "https://epbtoarkinvgcaewbtvs.supabase.co"
+# Sin URL por defecto: el proyecto antiguo (Coordinación EDP) está congelado. Indica --url/SUPABASE_URL
+# explícitamente; ojo, este script no envía el esquema "coordinacion" de Portal Laboral.
+DEFAULT_SUPABASE_URL = ""
 DEFAULT_BATCH_SIZE = 1000
 
 TEST_EMAILS = {"cecchinimusic@gmail.com", "test-employee@example.com"}

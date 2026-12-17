@@ -1105,43 +1105,6 @@ td {
   opacity: 0.65;
 }
 
-.availability-filters-grid {
-  grid-template-columns: repeat(5, minmax(0, 1fr));
-}
-
-.availability-table-wrap {
-  max-height: 62vh;
-}
-
-.availability-table {
-  min-width: 1120px;
-}
-
-.availability-table tbody th {
-  position: sticky;
-  left: 0;
-  z-index: 1;
-  min-width: 220px;
-  background: #ffffff;
-  color: var(--text);
-}
-
-.availability-table th:nth-child(n + 2):nth-child(-n + 12),
-.availability-table td:nth-child(n + 2):nth-child(-n + 12) {
-  width: 58px;
-  text-align: center;
-}
-
-.availability-week-cell {
-  color: transparent;
-}
-
-.availability-week-cell.active {
-  color: #0d5137;
-  background: #cceedd;
-  font-weight: 800;
-}
-
 .activity-form {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -1523,114 +1486,6 @@ td {
   font-size: 0.9rem;
 }
 
-.assignments-table-wrap {
-  max-height: 68vh;
-}
-
-.assignments-table {
-  min-width: 1180px;
-}
-
-.assignments-table tbody th {
-  position: sticky;
-  left: 0;
-  z-index: 1;
-  min-width: 260px;
-  background: #ffffff;
-  color: var(--text);
-}
-
-.assignments-table th:not(:first-child),
-.assignments-table td:not(:first-child) {
-  width: 112px;
-  text-align: center;
-}
-
-.assignment-cell-button {
-  display: grid;
-  gap: 3px;
-  width: 100%;
-  min-height: 70px;
-  padding: 8px;
-  border: 1px solid var(--line);
-  background: #ffffff;
-  color: var(--text);
-  text-align: center;
-}
-
-.assignment-cell-button:hover {
-  background: #eef3f9;
-  color: var(--text);
-}
-
-.assignment-cell-button span {
-  font-weight: 800;
-}
-
-.assignment-cell-button small {
-  display: -webkit-box;
-  overflow: hidden;
-  color: var(--muted);
-  font-size: 0.78rem;
-  font-weight: 600;
-  line-height: 1.25;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-}
-
-.assignment-edit-form {
-  display: grid;
-  gap: 14px;
-  align-content: start;
-  align-items: start;
-}
-
-.assignment-edit-form select[multiple] {
-  min-height: 360px;
-}
-
-.assignment-navigation {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 8px;
-}
-
-.assignment-navigation button:last-child {
-  grid-column: 1 / -1;
-}
-
-.assignment-delete-list {
-  display: grid;
-  gap: 10px;
-}
-
-.assignment-delete-option {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  align-items: start;
-  gap: 10px;
-  padding: 12px;
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  background: #ffffff;
-}
-
-.assignment-delete-option input {
-  width: 18px;
-  height: 18px;
-  margin-top: 2px;
-}
-
-.assignment-delete-option span {
-  display: grid;
-  gap: 3px;
-}
-
-.assignment-delete-option small {
-  color: var(--muted);
-  font-weight: 600;
-}
-
 .settings-section {
   display: grid;
   gap: 12px;
@@ -1649,23 +1504,6 @@ td {
 
 .settings-section[open] summary {
   margin-bottom: 12px;
-}
-
-.assignment-dual-list {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
-  gap: 12px;
-  align-items: center;
-}
-
-.assignment-dual-list h3 {
-  margin: 0 0 8px;
-  font-size: 0.9rem;
-}
-
-.assignment-move-actions {
-  display: grid;
-  gap: 8px;
 }
 
 .panel-backdrop {
@@ -2119,10 +1957,6 @@ code {
     flex-direction: column;
   }
 
-  .assignment-dual-list {
-    grid-template-columns: 1fr;
-  }
-
   .app-shell {
     width: min(100% - 16px, 1280px);
     padding-bottom: 24px;
@@ -2226,86 +2060,6 @@ code {
     height: 30px;
   }
 
-  .availability-table-wrap {
-    max-height: none;
-    overflow: visible;
-    border: 0;
-  }
-
-  .availability-table {
-    min-width: 0;
-    border-collapse: separate;
-    border-spacing: 0 10px;
-    background: transparent;
-  }
-
-  .availability-table thead {
-    display: none;
-  }
-
-  .availability-table tbody,
-  .availability-table tr,
-  .availability-table th,
-  .availability-table td {
-    display: block;
-  }
-
-  .availability-table tbody tr {
-    display: grid;
-    grid-template-columns: repeat(4, minmax(44px, 1fr));
-    gap: 8px;
-    padding: 12px;
-    border: 1px solid var(--line);
-    border-radius: 8px;
-    background: #ffffff;
-  }
-
-  .availability-table tbody th {
-    position: static;
-    grid-column: 1 / -1;
-    min-width: 0;
-    padding: 0 0 4px;
-    border-bottom: 0;
-    background: transparent;
-  }
-
-  .availability-table td:nth-child(n + 2):nth-child(-n + 12) {
-    width: auto;
-    padding: 7px 0;
-    border: 1px solid var(--line);
-    border-radius: 7px;
-  }
-
-  .availability-week-cell::before {
-    display: block;
-    margin-bottom: 4px;
-    color: var(--muted);
-    content: attr(data-week-label);
-    font-size: 0.72rem;
-    font-weight: 800;
-  }
-
-  .availability-table td:nth-child(13),
-  .availability-table td:nth-child(14),
-  .availability-table td:nth-child(15) {
-    grid-column: 1 / -1;
-    width: auto;
-    padding: 4px 0;
-    border-bottom: 0;
-  }
-
-  .availability-table td:nth-child(13)::before {
-    content: "Observaciones: ";
-    color: var(--muted);
-    font-weight: 800;
-  }
-
-  .availability-table td:nth-child(14)::before {
-    content: "Actualizado: ";
-    color: var(--muted);
-    font-weight: 800;
-  }
-
   .lectivo-ficha-grid {
     grid-template-columns: 1fr;
   }
@@ -2344,3 +2098,27 @@ code {
 
 /* Los hijos del panel flex no deben encogerse: la tabla del informe desaparecía al crecer el desglose */
 .summary-panel > * { flex-shrink: 0; }
+
+.student-authorization { font-weight: 600; }
+.student-authorization-yes { color: #047857; }
+.student-authorization-no { color: #b91c1c; }
+.student-authorization-none { color: #94a3b8; font-weight: 400; }
+.attendance-check-empty { color: #cbd5e1; text-align: center; }
+.attendance-day-head { white-space: nowrap; font-size: 0.78rem; text-align: center; }
+
+.attendance-auth-chips { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
+.attendance-auth-chip { border-radius: 4px; padding: 1px 6px; font-size: 0.72rem; font-weight: 600; }
+.attendance-auth-green { background: #d1fae5; color: #065f46; }
+.attendance-auth-red { background: #fee2e2; color: #991b1b; }
+.attendance-auth-grey { background: #f1f5f9; color: #475569; }
+.attendance-auth-blue { background: #e0f2fe; color: #075985; }
+.attendance-auth-amber { background: #fef3c7; color: #92400e; }
+
+/* Movil: las tres columnas de autorizacion se sustituyen por avisos bajo el nombre */
+.student-name-cell .attendance-auth-chips { display: none; }
+@media (max-width: 780px) {
+  #students-table-head th:nth-last-child(-n + 4):not(:last-child),
+  #students-table-body td:nth-last-child(-n + 4):not(:last-child) { display: none; }
+  .student-name-cell .attendance-auth-chips { display: flex; }
+  .attendance-table .attendance-check-cell { min-width: 44px; }
+}

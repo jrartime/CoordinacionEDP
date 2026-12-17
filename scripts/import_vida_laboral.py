@@ -68,7 +68,9 @@ from pathlib import Path
 from xml.etree import ElementTree as ET
 
 DEFAULT_SOURCE_PATH = Path(r"C:\Users\Jr\OneDrive\JR\Tablas maestras\tbl_vida_laboral.xlsx")
-DEFAULT_SUPABASE_URL = "https://epbtoarkinvgcaewbtvs.supabase.co"
+# Sin URL por defecto: el proyecto antiguo (Coordinación EDP) está congelado. Indica --url/SUPABASE_URL
+# explícitamente; ojo, este script no envía el esquema "coordinacion" de Portal Laboral.
+DEFAULT_SUPABASE_URL = ""
 DEFAULT_BATCH_SIZE = 1000
 
 NS = "{http://schemas.openxmlformats.org/spreadsheetml/2006/main}"

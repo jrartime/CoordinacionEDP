@@ -58,10 +58,16 @@
   const studentPanelSummary = document.querySelector("#student-panel-summary");
   const studentForm = document.querySelector("#student-form");
   const clearStudentFormButton = document.querySelector("#clear-student-form-button");
+  const deleteStudentFormButton = document.querySelector("#delete-student-form-button");
+  const lectivoStudentDeleteButton = document.querySelector("#lectivo-student-delete-button");
   const studentId = document.querySelector("#student-id");
   const studentCodigoClase = document.querySelector("#student-codigo-clase");
   const studentClase = document.querySelector("#student-clase");
   const studentFechaInicial = document.querySelector("#student-fecha-inicial");
+  const studentFechaFinal = document.querySelector("#student-fecha-final");
+  const studentAutorizaSolo = document.querySelector("#student-autoriza-solo");
+  const studentAutorizaSalidas = document.querySelector("#student-autoriza-salidas");
+  const studentAutorizaImagenes = document.querySelector("#student-autoriza-imagenes");
   const studentEstado = document.querySelector("#student-estado");
   const studentCodigoPersona = document.querySelector("#student-codigo-persona");
   const studentNombre = document.querySelector("#student-nombre");
@@ -186,7 +192,7 @@
   );
   const attendanceMobileRows = document.querySelector("#attendance-mobile-rows");
   const attendanceMobileComedorRows = document.querySelector("#attendance-mobile-comedor-rows");
-  const attendanceDayTabButtons = Array.from(document.querySelectorAll("[data-attendance-day]"));
+  const attendanceDayTabs = document.querySelector(".attendance-day-tabs");
   const attendancePresenceFilterButtons = Array.from(
     document.querySelectorAll("[data-attendance-presence-filter]")
   );
@@ -411,7 +417,7 @@
   let attendanceRows = [];
   let mobileAttendanceListOpen = false;
   let mobileComedorPanelOpen = false;
-  let mobileAttendanceDay = "asistencia_lunes";
+  let mobileAttendanceDay = null;
   let mobileAttendancePresenceFilter = "all";
   let neeRows = [];
   let neeTotalCount = 0;
@@ -450,9 +456,12 @@
   const SUMMARY_WEEKS = Array.from({ length: 11 }, (_item, index) =>
     String(index + 1).padStart(2, "0")
   );
+  // Resumen de Alumnado: 01-11 del verano + 13 (Navidad, 23/12 - 08/01).
+  const STUDENT_SUMMARY_WEEKS = [...SUMMARY_WEEKS, "13"];
+  const studentSummaryWeekLabel = (week) => (week === "13" ? "Navidad" : week);
   const CURRENT_YEAR = new Date().getFullYear();
   const STUDENT_SELECT_COLUMNS =
-    "id,codigo_clase,clase,fecha_inicial,estado,codigo_persona,apellidos,nombre,nee,documento,fecha_nacimiento,edad,movil,mail,centro,semana,alumnado,comedor,grupo";
+    "id,codigo_clase,clase,fecha_inicial,estado,codigo_persona,apellidos,nombre,nee,documento,fecha_nacimiento,edad,movil,mail,centro,semana,alumnado,comedor,grupo,fecha_final,autoriza_se_va_solo,autoriza_salidas_centro,autoriza_imagenes";
   const STUDENT_GROUP_OPTIONS = [
     "EI01",
     "EI02",
@@ -478,13 +487,145 @@
     "PR14",
     "PR15",
   ];
-  const ATTENDANCE_DAYS = [
-    { field: "asistencia_lunes", label: "lunes", shortLabel: "L" },
-    { field: "asistencia_martes", label: "martes", shortLabel: "M" },
-    { field: "asistencia_miercoles", label: "miércoles", shortLabel: "X" },
-    { field: "asistencia_jueves", label: "jueves", shortLabel: "J" },
-    { field: "asistencia_viernes", label: "viernes", shortLabel: "V" },
-  ];
+  // Pase de lista por FECHA: los dias salen del periodo de cada alumno (fecha_inicial a fecha_final, de
+  // lunes a viernes) y las marcas se guardan en concilia_usuarios_asistencias (una fila por alumno y fecha).
+  // `field` de cada dia es la fecha ISO, asi `row[day.field]` sigue valiendo para pintar y contar.
+  let ATTENDANCE_DAYS = [];
+  let REPORT_DAYS = [];
+  const WEEKDAY_LETTERS = ["D", "L", "M", "X", "J", "V", "S"];
+  const WEEKDAY_NAMES = ["domingo", "lunes", "martes", "miercoles", "jueves", "viernes", "sabado"];
+
+  function isoDateOf(date) {
+    return [
+      date.getFullYear(),
+      String(date.getMonth() + 1).padStart(2, "0"),
+      String(date.getDate()).padStart(2, "0"),
+    ].join("-");
+  }
+
+  // Dias laborables del periodo. Sin fecha final: hasta el viernes de la semana de la fecha inicial.
+  function attendancePeriodDays(inicial, final) {
+    const isIso = (value) => /^\d{4}-\d{2}-\d{2}$/.test(String(value || ""));
+    if (!isIso(inicial)) {
+      return [];
+    }
+    const start = new Date(`${inicial}T12:00:00`);
+    const end = isIso(final) ? new Date(`${final}T12:00:00`) : new Date(start);
+    if (!isIso(final)) {
+      end.setDate(end.getDate() + Math.max(5 - (start.getDay() || 7), 0));
+    }
+    const days = [];
+    const cursor = new Date(start);
+    for (let guard = 0; cursor <= end && guard < 400; guard += 1, cursor.setDate(cursor.getDate() + 1)) {
+      const weekday = cursor.getDay();
+      if (weekday === 0 || weekday === 6) {
+        continue;
+      }
+      const dd = String(cursor.getDate()).padStart(2, "0");
+      const mm = String(cursor.getMonth() + 1).padStart(2, "0");
+      days.push({
+        field: isoDateOf(cursor),
+        label: `${WEEKDAY_NAMES[weekday]} ${dd}/${mm}`,
+        shortLabel: `${WEEKDAY_LETTERS[weekday]} ${dd}/${mm}`,
+      });
+    }
+    return days;
+  }
+
+  // Avisos de autorizacion (se va solo/a, sin salidas, sin fotos) para leerlos de un vistazo, tambien en el movil.
+  function attendanceAuthorizationChips(row) {
+    const auth = row.__auth;
+    if (!auth) {
+      return "";
+    }
+    const chips = [];
+    if (auth.comedor === true) {
+      chips.push(["blue", "Comedor"]);
+    }
+    if (String(auth.nee ?? "").trim()) {
+      chips.push(["amber", "NEE"]);
+    }
+    if (auth.solo == null && auth.salidas == null && auth.imagenes == null) {
+      chips.push(["grey", "Sin formulario"]);
+    } else {
+      if (auth.solo === true) {
+        chips.push(["green", "Se va solo/a"]);
+      }
+      if (auth.salidas === false) {
+        chips.push(["red", "Sin salidas"]);
+      }
+      if (auth.imagenes === false) {
+        chips.push(["red", "Sin fotos"]);
+      }
+      if (auth.solo == null || auth.salidas == null || auth.imagenes == null) {
+        chips.push(["grey", "Formulario incompleto"]);
+      }
+    }
+    return `<span class="attendance-auth-chips">${chips
+      .map(([tone, text]) => `<span class="attendance-auth-chip attendance-auth-${tone}">${escapeHtml(text)}</span>`)
+      .join("")}</span>`;
+  }
+
+  // Une los dias de varios alumnos en una sola lista ordenada.
+  function mergeAttendanceDays(rows) {
+    const byField = new Map();
+    rows.forEach((row) => {
+      (row.__days || []).forEach((day) => byField.set(day.field, day));
+    });
+    return Array.from(byField.values()).sort((left, right) => left.field.localeCompare(right.field));
+  }
+
+  // Trae periodo y marcas de los alumnos indicados y los deja en cada fila: row.__days y row[fecha] = true/false.
+  async function attachAttendanceDates(supabase, rows) {
+    const ids = rows.map((row) => row.id).filter((id) => id != null);
+    const periods = new Map();
+    const marks = new Map();
+    for (let from = 0; from < ids.length; from += 150) {
+      const chunk = ids.slice(from, from + 150);
+      const [periodResult, markResult] = await Promise.all([
+        supabase
+          .from("concilia_usuarios")
+          .select("id,fecha_inicial,fecha_final,comedor,nee,autoriza_se_va_solo,autoriza_salidas_centro,autoriza_imagenes")
+          .in("id", chunk),
+        supabase
+          .from("concilia_usuarios_asistencias")
+          .select("usuario_id,fecha")
+          .eq("presente", true)
+          .in("usuario_id", chunk)
+          .range(0, 9999),
+      ]);
+      if (periodResult.error) {
+        throw periodResult.error;
+      }
+      if (markResult.error) {
+        throw markResult.error;
+      }
+      (periodResult.data ?? []).forEach((item) => periods.set(String(item.id), item));
+      (markResult.data ?? []).forEach((item) => {
+        const key = String(item.usuario_id);
+        if (!marks.has(key)) {
+          marks.set(key, new Set());
+        }
+        marks.get(key).add(item.fecha);
+      });
+    }
+    rows.forEach((row) => {
+      const period = periods.get(String(row.id));
+      row.__days = attendancePeriodDays(period?.fecha_inicial, period?.fecha_final);
+      row.__auth = {
+        comedor: period?.comedor === true,
+        nee: period?.nee ?? null,
+        solo: period?.autoriza_se_va_solo ?? null,
+        salidas: period?.autoriza_salidas_centro ?? null,
+        imagenes: period?.autoriza_imagenes ?? null,
+      };
+      const own = marks.get(String(row.id)) || new Set();
+      row.__days.forEach((day) => {
+        row[day.field] = own.has(day.field);
+      });
+    });
+    return rows;
+  }
   // dia_semana (concilia_lectivo_horarios) -> numero de dia dentro de la semana en curso
   // (1=lunes...7=domingo, ver getSpanishWeekday) y etiqueta corta para la cabecera.
   const LECTIVO_DAY_ORDER = {
@@ -1043,6 +1184,13 @@
                   ? `<span class="student-name-details">${details.join(" ")}</span>`
                   : ""
               }
+              ${attendanceAuthorizationChips({
+                __auth: {
+                  solo: row.autoriza_se_va_solo ?? null,
+                  salidas: row.autoriza_salidas_centro ?? null,
+                  imagenes: row.autoriza_imagenes ?? null,
+                },
+              })}
             </div>
           `;
         },
@@ -1060,6 +1208,21 @@
             aria-label="Comedor para ${escapeHtml(row.alumnado)}"
           />
         `,
+      },
+      {
+        field: null,
+        label: "Irse solo/a",
+        render: (row) => renderAuthorizationCell(row.autoriza_se_va_solo),
+      },
+      {
+        field: null,
+        label: "Salidas",
+        render: (row) => renderAuthorizationCell(row.autoriza_salidas_centro),
+      },
+      {
+        field: null,
+        label: "Fotos y vídeos",
+        render: (row) => renderAuthorizationCell(row.autoriza_imagenes),
       },
       {
         field: null,
@@ -1146,13 +1309,13 @@
     if (!studentRows.length) {
       weeklySummary.textContent = "Sin datos cargados.";
       weeklySummaryTableBody.innerHTML =
-        '<tr><td colspan="13" class="empty-state">No hay datos para resumir.</td></tr>';
+        '<tr><td colspan="14" class="empty-state">No hay datos para resumir.</td></tr>';
       return;
     }
 
     const byCenter = new Map();
     const columnTotals = Object.fromEntries(
-      SUMMARY_WEEKS.map((week) => [week, createEmptyWeeklySummary()])
+      STUDENT_SUMMARY_WEEKS.map((week) => [week, createEmptyWeeklySummary()])
     );
 
     studentRows.forEach((row) => {
@@ -1161,14 +1324,14 @@
       const hasNee = Boolean(String(row.nee ?? "").trim());
       const isInfantil = isInfantilStudent(row.fecha_nacimiento);
 
-      if (!SUMMARY_WEEKS.includes(week)) {
+      if (!STUDENT_SUMMARY_WEEKS.includes(week)) {
         return;
       }
 
       if (!byCenter.has(center)) {
         byCenter.set(
           center,
-          Object.fromEntries(SUMMARY_WEEKS.map((item) => [item, createEmptyWeeklySummary()]))
+          Object.fromEntries(STUDENT_SUMMARY_WEEKS.map((item) => [item, createEmptyWeeklySummary()]))
         );
       }
 
@@ -1194,20 +1357,20 @@
     );
 
     const bodyRows = rows.map(([center, weeks]) => {
-      const rowTotal = SUMMARY_WEEKS.reduce((total, week) => total + weeks[week].total, 0);
-      const rowNeeTotal = SUMMARY_WEEKS.reduce((total, week) => total + weeks[week].nee, 0);
-      const rowInfantilTotal = SUMMARY_WEEKS.reduce(
+      const rowTotal = STUDENT_SUMMARY_WEEKS.reduce((total, week) => total + weeks[week].total, 0);
+      const rowNeeTotal = STUDENT_SUMMARY_WEEKS.reduce((total, week) => total + weeks[week].nee, 0);
+      const rowInfantilTotal = STUDENT_SUMMARY_WEEKS.reduce(
         (total, week) => total + weeks[week].infantil,
         0
       );
-      const rowPrimariaTotal = SUMMARY_WEEKS.reduce(
+      const rowPrimariaTotal = STUDENT_SUMMARY_WEEKS.reduce(
         (total, week) => total + weeks[week].primaria,
         0
       );
       return `
         <tr>
           <th scope="row">${escapeHtml(center)}</th>
-          ${SUMMARY_WEEKS.map((week) => {
+          ${STUDENT_SUMMARY_WEEKS.map((week) => {
             const value = weeks[week];
             return `<td>${formatWeeklySummaryValue(value)}</td>`;
           }).join("")}
@@ -1221,20 +1384,20 @@
       `;
     });
 
-    const grandTotal = SUMMARY_WEEKS.reduce((total, week) => total + columnTotals[week].total, 0);
-    const grandNeeTotal = SUMMARY_WEEKS.reduce((total, week) => total + columnTotals[week].nee, 0);
-    const grandInfantilTotal = SUMMARY_WEEKS.reduce(
+    const grandTotal = STUDENT_SUMMARY_WEEKS.reduce((total, week) => total + columnTotals[week].total, 0);
+    const grandNeeTotal = STUDENT_SUMMARY_WEEKS.reduce((total, week) => total + columnTotals[week].nee, 0);
+    const grandInfantilTotal = STUDENT_SUMMARY_WEEKS.reduce(
       (total, week) => total + columnTotals[week].infantil,
       0
     );
-    const grandPrimariaTotal = SUMMARY_WEEKS.reduce(
+    const grandPrimariaTotal = STUDENT_SUMMARY_WEEKS.reduce(
       (total, week) => total + columnTotals[week].primaria,
       0
     );
     bodyRows.push(`
       <tr class="totals-row">
         <th scope="row">Total</th>
-        ${SUMMARY_WEEKS.map((week) => `<td>${formatWeeklySummaryValue(columnTotals[week])}</td>`).join("")}
+        ${STUDENT_SUMMARY_WEEKS.map((week) => `<td>${formatWeeklySummaryValue(columnTotals[week])}</td>`).join("")}
         <td class="total-cell">${formatWeeklySummaryValue({
           total: grandTotal,
           nee: grandNeeTotal,
@@ -1253,13 +1416,13 @@
       weeklySummaryReport = null;
       weeklySummary.textContent = "Sin datos cargados.";
       weeklySummaryTableBody.innerHTML =
-        '<tr><td colspan="13" class="empty-state">No hay datos para resumir.</td></tr>';
+        '<tr><td colspan="14" class="empty-state">No hay datos para resumir.</td></tr>';
       return;
     }
 
     const byCenter = new Map();
     const columnTotals = Object.fromEntries(
-      SUMMARY_WEEKS.map((week) => [week, createEmptyWeeklySummary()])
+      STUDENT_SUMMARY_WEEKS.map((week) => [week, createEmptyWeeklySummary()])
     );
 
     summaryRows.forEach((row) => {
@@ -1270,14 +1433,14 @@
       const infantil = Number(row.infantil_total) || 0;
       const primaria = Number(row.primaria_total) || Math.max(total - infantil, 0);
 
-      if (!SUMMARY_WEEKS.includes(week)) {
+      if (!STUDENT_SUMMARY_WEEKS.includes(week)) {
         return;
       }
 
       if (!byCenter.has(center)) {
         byCenter.set(
           center,
-          Object.fromEntries(SUMMARY_WEEKS.map((item) => [item, createEmptyWeeklySummary()]))
+          Object.fromEntries(STUDENT_SUMMARY_WEEKS.map((item) => [item, createEmptyWeeklySummary()]))
         );
       }
 
@@ -1295,20 +1458,20 @@
       a[0].localeCompare(b[0], "es", { sensitivity: "base" })
     );
     const bodyRows = rows.map(([center, weeks]) => {
-      const rowTotal = SUMMARY_WEEKS.reduce((total, week) => total + weeks[week].total, 0);
-      const rowNeeTotal = SUMMARY_WEEKS.reduce((total, week) => total + weeks[week].nee, 0);
-      const rowInfantilTotal = SUMMARY_WEEKS.reduce(
+      const rowTotal = STUDENT_SUMMARY_WEEKS.reduce((total, week) => total + weeks[week].total, 0);
+      const rowNeeTotal = STUDENT_SUMMARY_WEEKS.reduce((total, week) => total + weeks[week].nee, 0);
+      const rowInfantilTotal = STUDENT_SUMMARY_WEEKS.reduce(
         (total, week) => total + weeks[week].infantil,
         0
       );
-      const rowPrimariaTotal = SUMMARY_WEEKS.reduce(
+      const rowPrimariaTotal = STUDENT_SUMMARY_WEEKS.reduce(
         (total, week) => total + weeks[week].primaria,
         0
       );
       return `
         <tr>
           <th scope="row">${escapeHtml(center)}</th>
-          ${SUMMARY_WEEKS.map((week) => {
+          ${STUDENT_SUMMARY_WEEKS.map((week) => {
             const value = weeks[week];
             return `<td>${formatWeeklySummaryValue(value)}</td>`;
           }).join("")}
@@ -1322,13 +1485,13 @@
       `;
     });
 
-    const grandTotal = SUMMARY_WEEKS.reduce((total, week) => total + columnTotals[week].total, 0);
-    const grandNeeTotal = SUMMARY_WEEKS.reduce((total, week) => total + columnTotals[week].nee, 0);
-    const grandInfantilTotal = SUMMARY_WEEKS.reduce(
+    const grandTotal = STUDENT_SUMMARY_WEEKS.reduce((total, week) => total + columnTotals[week].total, 0);
+    const grandNeeTotal = STUDENT_SUMMARY_WEEKS.reduce((total, week) => total + columnTotals[week].nee, 0);
+    const grandInfantilTotal = STUDENT_SUMMARY_WEEKS.reduce(
       (total, week) => total + columnTotals[week].infantil,
       0
     );
-    const grandPrimariaTotal = SUMMARY_WEEKS.reduce(
+    const grandPrimariaTotal = STUDENT_SUMMARY_WEEKS.reduce(
       (total, week) => total + columnTotals[week].primaria,
       0
     );
@@ -1336,7 +1499,7 @@
       rows: rows.map(([center, weeks]) => ({
         center,
         weeks,
-        totals: sumWeeklySummaryValues(SUMMARY_WEEKS.map((week) => weeks[week])),
+        totals: sumWeeklySummaryValues(STUDENT_SUMMARY_WEEKS.map((week) => weeks[week])),
       })),
       columnTotals,
       totals: {
@@ -1349,7 +1512,7 @@
     bodyRows.push(`
       <tr class="totals-row">
         <th scope="row">Total</th>
-        ${SUMMARY_WEEKS.map((week) => `<td>${formatWeeklySummaryValue(columnTotals[week])}</td>`).join("")}
+        ${STUDENT_SUMMARY_WEEKS.map((week) => `<td>${formatWeeklySummaryValue(columnTotals[week])}</td>`).join("")}
         <td class="total-cell">${formatWeeklySummaryValue({
           total: grandTotal,
           nee: grandNeeTotal,
@@ -2115,8 +2278,24 @@
     return ATTENDANCE_DAYS.find((day) => day.field === field) || ATTENDANCE_DAYS[0];
   }
 
+  // Pestañas de día del movil: una por dia laborable del periodo. Por defecto, hoy si cae dentro; si no, el primero.
+  function renderMobileDayTabs() {
+    if (!attendanceDayTabs) {
+      return;
+    }
+    if (!ATTENDANCE_DAYS.some((day) => day.field === mobileAttendanceDay)) {
+      const today = isoDateOf(new Date());
+      mobileAttendanceDay =
+        ATTENDANCE_DAYS.find((day) => day.field === today)?.field || ATTENDANCE_DAYS[0]?.field || null;
+    }
+    attendanceDayTabs.innerHTML = ATTENDANCE_DAYS.map((day) => {
+      const [weekday, date] = day.shortLabel.split(" ");
+      return `<button type="button" data-attendance-day="${escapeHtml(day.field)}" title="${escapeHtml(day.label)}">${escapeHtml(weekday)} ${escapeHtml(date)}</button>`;
+    }).join("");
+  }
+
   function updateMobileAttendanceControls() {
-    attendanceDayTabButtons.forEach((button) => {
+    attendanceDayTabs?.querySelectorAll("button").forEach((button) => {
       button.classList.toggle("active", button.dataset.attendanceDay === mobileAttendanceDay);
     });
 
@@ -2229,55 +2408,6 @@
     }
   }
 
-  let mobileAttendanceExpandedId = null;
-  const mobileAttendanceDetailCache = new Map();
-
-  function renderMobileAttendanceDetail(id) {
-    const detail = mobileAttendanceDetailCache.get(String(id));
-    let body;
-    if (!detail) {
-      body = '<p class="empty-state">Cargando datos...</p>';
-    } else if (detail.error) {
-      body = `<p class="empty-state">No se pudieron cargar los datos: ${escapeHtml(detail.error)}</p>`;
-    } else {
-      const field = (label, value) => `
-        <div class="mobile-attendance-detail-field">
-          <span class="mobile-attendance-detail-label">${escapeHtml(label)}:</span>
-          <span>${escapeHtml(value || "—")}</span>
-        </div>`;
-      body = [
-        field("Móvil", detail.movil),
-        field("Correo electrónico", detail.mail),
-        field("Comedor", detail.comedor ? "Sí" : "No"),
-        field("NEE", String(detail.nee ?? "").trim() ? detail.nee : "No"),
-      ].join("");
-    }
-    return `<div class="mobile-attendance-detail">${body}</div>`;
-  }
-
-  async function toggleMobileAttendanceDetail(id) {
-    const key = String(id);
-    mobileAttendanceExpandedId = String(mobileAttendanceExpandedId) === key ? null : key;
-    renderMobileAttendanceRows();
-    if (mobileAttendanceExpandedId && !mobileAttendanceDetailCache.has(key)) {
-      try {
-        const supabase = await getSupabaseClient();
-        const { data, error } = await supabase
-          .from("concilia_usuarios")
-          .select("movil,mail,comedor,nee")
-          .eq("id", id)
-          .single();
-        if (error) {
-          throw error;
-        }
-        mobileAttendanceDetailCache.set(key, data);
-      } catch (error) {
-        mobileAttendanceDetailCache.set(key, { error: error.message });
-      }
-      renderMobileAttendanceRows();
-    }
-  }
-
   function renderMobileAttendanceRows() {
     if (!attendanceMobileRows) {
       return;
@@ -2291,7 +2421,14 @@
     }
 
     const day = getAttendanceDay(mobileAttendanceDay);
+    if (!day) {
+      attendanceMobileRows.innerHTML = '<p class="empty-state">Estos alumnos no tienen dias de asistencia.</p>';
+      return;
+    }
     const rows = attendanceRows.filter((row) => {
+      if (!(row.__days || []).some((own) => own.field === day.field)) {
+        return false;
+      }
       const isPresent = Boolean(row[day.field]);
 
       if (mobileAttendancePresenceFilter === "present") {
@@ -2321,7 +2458,6 @@
     attendanceMobileRows.innerHTML = rows
       .map((row) => {
         const isPresent = Boolean(row[day.field]);
-        const expanded = String(row.id) === String(mobileAttendanceExpandedId);
         return `
           <div class="mobile-attendance-item">
             <button
@@ -2332,29 +2468,39 @@
             >
               <span class="mobile-attendance-name">${escapeHtml(row.alumnado)}</span>
               <span class="mobile-attendance-age">Edad: ${escapeHtml(row.edad)}</span>
+              ${attendanceAuthorizationChips(row)}
             </button>
-            <button
-              class="mobile-attendance-info-button"
-              type="button"
-              data-attendance-mobile-info="${escapeHtml(row.id)}"
-              aria-expanded="${String(expanded)}"
-              aria-label="Datos de contacto de ${escapeHtml(row.alumnado)}"
-            >${expanded ? "▴" : "▾"}</button>
-            ${expanded ? renderMobileAttendanceDetail(row.id) : ""}
           </div>
         `;
       })
       .join("");
   }
 
+  function renderAttendanceDayHeaders() {
+    const headRow = attendanceTableBody?.closest("table")?.querySelector("thead tr");
+    if (!headRow) {
+      return;
+    }
+    headRow.querySelectorAll(".attendance-day-head").forEach((cell) => cell.remove());
+    ATTENDANCE_DAYS.forEach((day) => {
+      const cell = document.createElement("th");
+      cell.className = "attendance-day-head";
+      cell.title = day.label;
+      cell.textContent = day.shortLabel;
+      headRow.appendChild(cell);
+    });
+  }
+
   function renderAttendanceRows(rows) {
     attendanceRows = rows;
+    renderAttendanceDayHeaders();
+    renderMobileDayTabs();
 
     if (!rows.length) {
       attendanceTotalCount = 0;
       attendanceSummary.textContent = "No hay alumnado para esos filtros.";
       attendanceTableBody.innerHTML =
-        '<tr><td colspan="7" class="empty-state">No hay alumnado para mostrar.</td></tr>';
+        '<tr><td colspan="2" class="empty-state">No hay alumnado para mostrar.</td></tr>';
       renderMobileAttendanceRows();
       updateAttendancePagination();
       return;
@@ -2362,7 +2508,7 @@
 
     attendanceTotalCount = Number(rows[0]?.total_count) || rows.length;
     const checkedCount = rows.reduce(
-      (total, row) => total + ATTENDANCE_DAYS.filter((day) => row[day.field]).length,
+      (total, row) => total + (row.__days || []).filter((day) => row[day.field]).length,
       0
     );
     attendanceSummary.textContent = `${rows.length} alumnos mostrados de ${attendanceTotalCount}. ${checkedCount} asistencias marcadas en esta pagina.`;
@@ -2370,8 +2516,15 @@
       .map(
         (row) => `
           <tr>
-            ${ATTENDANCE_DAYS.map(
-              (day) => `
+            <th scope="row">
+              <span class="attendance-student-name">${escapeHtml(row.alumnado)}</span>
+              <span class="attendance-student-age">Edad: ${escapeHtml(row.edad)}</span>
+              ${attendanceAuthorizationChips(row)}
+            </th>
+            <td class="attendance-age-cell">${escapeHtml(row.edad)}</td>
+            ${ATTENDANCE_DAYS.map((day) =>
+              (row.__days || []).some((own) => own.field === day.field)
+                ? `
                 <td class="attendance-check-cell">
                   <span class="attendance-day-label">${escapeHtml(day.shortLabel)}</span>
                   <input
@@ -2382,14 +2535,9 @@
                     ${row[day.field] ? "checked" : ""}
                     aria-label="Marcar ${escapeHtml(day.label)} para ${escapeHtml(row.alumnado)}"
                   />
-                </td>
-              `
+                </td>`
+                : '<td class="attendance-check-cell attendance-check-empty" aria-hidden="true">·</td>'
             ).join("")}
-            <th scope="row">
-              <span class="attendance-student-name">${escapeHtml(row.alumnado)}</span>
-              <span class="attendance-student-age">Edad: ${escapeHtml(row.edad)}</span>
-            </th>
-            <td class="attendance-age-cell">${escapeHtml(row.edad)}</td>
           </tr>
         `
       )
@@ -2404,25 +2552,25 @@
       return false;
     }
 
-    if (!ATTENDANCE_DAYS.some((day) => day.field === field)) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(String(field))) {
       setStatus("No se pudo actualizar asistencia: dia no valido.", "error");
       return false;
     }
 
     try {
       const supabase = await getSupabaseClient();
-      const { data, error } = await supabase
-        .from("concilia_usuarios")
-        .update({ [field]: isPresent })
-        .eq("id", id)
-        .select("id");
+      const { error } = isPresent
+        ? await supabase
+            .from("concilia_usuarios_asistencias")
+            .upsert({ usuario_id: id, fecha: field, presente: true }, { onConflict: "usuario_id,fecha" })
+        : await supabase
+            .from("concilia_usuarios_asistencias")
+            .delete()
+            .eq("usuario_id", id)
+            .eq("fecha", field);
 
       if (error) {
         throw error;
-      }
-
-      if (!data?.length) {
-        throw new Error("Supabase no devolvio ningun registro actualizado.");
       }
 
       if (options.reload !== false) {
@@ -2814,6 +2962,9 @@
   async function toggleMobileAttendance(rowId) {
     const day = getAttendanceDay(mobileAttendanceDay);
     const row = attendanceRows.find((item) => String(item.id) === String(rowId));
+    if (!day) {
+      return;
+    }
 
     if (!row) {
       setStatus("No se encontro el alumno seleccionado.", "error");
@@ -4852,7 +5003,23 @@
     studentComedor.checked = false;
     studentGrupo.value = "";
     studentPanelTitle.textContent = "Nuevo alumno";
+    deleteStudentFormButton?.classList.add("hidden");
     studentPanelSummary.textContent = "Completa los datos del alumno.";
+  }
+
+  // Autorizaciones Si / No / sin formulario (null) de las tres columnas nuevas del alumnado no lectivo.
+  function triStateToSelect(value) {
+    return value === true ? "true" : value === false ? "false" : "";
+  }
+
+  function selectToTriState(select) {
+    return select?.value === "true" ? true : select?.value === "false" ? false : null;
+  }
+
+  function renderAuthorizationCell(value) {
+    const text = value === true ? "Sí" : value === false ? "No" : "—";
+    const kind = value === true ? "yes" : value === false ? "no" : "none";
+    return `<span class="student-authorization student-authorization-${kind}">${text}</span>`;
   }
 
   function fillStudentForm(row) {
@@ -4861,6 +5028,10 @@
     studentCodigoClase.value = row.codigo_clase ?? "";
     studentClase.value = row.clase ?? "";
     studentFechaInicial.value = row.fecha_inicial ?? "";
+    studentFechaFinal.value = row.fecha_final ?? "";
+    studentAutorizaSolo.value = triStateToSelect(row.autoriza_se_va_solo);
+    studentAutorizaSalidas.value = triStateToSelect(row.autoriza_salidas_centro);
+    studentAutorizaImagenes.value = triStateToSelect(row.autoriza_imagenes);
     studentEstado.value = row.estado ?? "";
     studentCodigoPersona.value = row.codigo_persona ?? "";
     studentNombre.value = row.nombre ?? "";
@@ -4877,6 +5048,7 @@
     studentComedor.checked = Boolean(row.comedor);
     studentGrupo.value = STUDENT_GROUP_OPTIONS.includes(row.grupo) ? row.grupo : "";
     studentPanelTitle.textContent = `Editar ${row.alumnado || "alumno"}`;
+    deleteStudentFormButton?.classList.remove("hidden");
     studentPanelSummary.textContent = "Actualiza los datos y guarda los cambios.";
   }
 
@@ -4926,6 +5098,10 @@
       codigo_clase: trimInputValue(studentCodigoClase),
       clase: nullableInputValue(studentClase),
       fecha_inicial: nullableInputValue(studentFechaInicial),
+      fecha_final: nullableInputValue(studentFechaFinal),
+      autoriza_se_va_solo: selectToTriState(studentAutorizaSolo),
+      autoriza_salidas_centro: selectToTriState(studentAutorizaSalidas),
+      autoriza_imagenes: selectToTriState(studentAutorizaImagenes),
       estado: nullableInputValue(studentEstado),
       codigo_persona: Number(trimInputValue(studentCodigoPersona)),
       apellidos: apellidos || null,
@@ -4942,6 +5118,62 @@
       comedor: Boolean(studentComedor.checked),
       grupo: nullableInputValue(studentGrupo),
     };
+  }
+
+  // Eliminar alumnado no lectivo (boton «Eliminar» de la ficha). Borra tambien sus marcas de asistencia (cascada).
+  async function handleStudentDelete() {
+    const id = trimInputValue(studentId);
+    if (!id) {
+      return;
+    }
+    const nombre = trimInputValue(studentAlumnado) || "este alumno";
+    if (!window.confirm(`¿Eliminar a ${nombre}? Se borraran tambien sus marcas de asistencia y no se puede deshacer.`)) {
+      return;
+    }
+    try {
+      const supabase = await getSupabaseClient();
+      const { data, error } = await supabase.from("concilia_usuarios").delete().eq("id", id).select("id");
+      if (error) {
+        throw error;
+      }
+      if (!data || !data.length) {
+        throw new Error("No se pudo borrar (sin permiso o ya no existe).");
+      }
+      closeStudentPanel();
+      setStatus("Alumno eliminado.", "success");
+      await loadStudents();
+    } catch (error) {
+      setStatus(`No se pudo eliminar el alumno: ${error.message}`, "error");
+    }
+  }
+
+  // Eliminar alumnado lectivo: borra la ficha, su horario y sus marcas de asistencia (cascada).
+  async function handleLectivoStudentDelete() {
+    const id = lectivoStudentEditingId;
+    if (!id) {
+      return;
+    }
+    const nombre = `${trimInputValue(lectivoStudentNombre)} ${trimInputValue(lectivoStudentApellidos)}`.trim() || "este alumno";
+    if (!window.confirm(`¿Eliminar a ${nombre}? Se borraran tambien su horario y sus marcas de asistencia y no se puede deshacer.`)) {
+      return;
+    }
+    try {
+      const supabase = await getSupabaseClient();
+      const { data, error } = await supabase.from("concilia_lectivo_usuarios").delete().eq("id", id).select("id");
+      if (error) {
+        throw error;
+      }
+      if (!data || !data.length) {
+        throw new Error("No se pudo borrar (sin permiso o ya no existe).");
+      }
+      setStatus("Alumno eliminado.", "success");
+      showLectivoStudentFormEmpty();
+      await loadLectivoAlumnadoCentroFilterOptions(supabase);
+      await loadLectivoStudentsList(supabase);
+      await loadLectivoAlumnadoStats(supabase);
+    } catch (error) {
+      setStatus(`No se pudo eliminar el alumno: ${error.message}`, "error");
+    }
   }
 
   async function handleStudentSubmit(event) {
@@ -5212,6 +5444,7 @@
     lectivoStudentCentroSelect.value = "";
     syncLectivoScheduleFieldsetVisibility(null);
     lectivoStudentPanelTitle.textContent = "Ficha de alumno";
+    lectivoStudentDeleteButton?.classList.add("hidden");
     lectivoStudentPanelSummary.textContent = 'Selecciona un alumno del listado o pulsa "Nuevo alumno".';
     setLectivoStudentDetailAvatar("+");
     setLectivoStudentFormEditing(false);
@@ -5229,6 +5462,7 @@
     lectivoStudentCentroSelect.value = centroId ? String(centroId) : "";
     syncLectivoScheduleFieldsetVisibility(centroId);
     lectivoStudentPanelTitle.textContent = "Nuevo alumno lectivo";
+    lectivoStudentDeleteButton?.classList.add("hidden");
     lectivoStudentPanelSummary.textContent = "Completa los datos del nuevo alumno.";
     setLectivoStudentDetailAvatar("+");
     setLectivoStudentFormEditing(true);
@@ -5275,6 +5509,7 @@
       .forEach((horario) => setLectivoScheduleCheckbox(horario.dia_semana, horario.turno, true));
 
     lectivoStudentPanelTitle.textContent = `Editar ${row.nombre} ${row.apellidos}`;
+    lectivoStudentDeleteButton?.classList.remove("hidden");
     lectivoStudentPanelSummary.textContent = "Actualiza los datos y guarda los cambios.";
     setLectivoStudentDetailAvatar(getLectivoStudentInitials(row));
     setLectivoStudentFormEditing(true);
@@ -5858,7 +6093,10 @@
     if (error) {
       throw error;
     }
-    renderAttendanceRows(sortAttendanceRows(data ?? []));
+    const attendanceData = data ?? [];
+    await attachAttendanceDates(supabase, attendanceData);
+    ATTENDANCE_DAYS = mergeAttendanceDays(attendanceData);
+    renderAttendanceRows(sortAttendanceRows(attendanceData));
     updateAttendanceSortButtons();
   }
 
@@ -6406,7 +6644,7 @@
     const centro = String(attendanceCenterFilter?.value || "").trim();
     const semana = String(attendanceWeekFilter?.value || "").trim();
     const alumnado = normalizeText(attendanceNameFilter?.value || "");
-    const selectColumns = ["centro", "semana", "alumnado", ...ATTENDANCE_DAYS.map((day) => day.field)].join(",");
+    const selectColumns = "id,centro,semana,alumnado,fecha_inicial,fecha_final";
     const pageSize = 1000;
     const rows = [];
 
@@ -6438,6 +6676,8 @@
       }
     }
 
+    await attachAttendanceDates(supabase, rows);
+    REPORT_DAYS = mergeAttendanceDays(rows);
     return rows;
   }
 
@@ -6454,13 +6694,13 @@
           centro,
           semana,
           alumnos: 0,
-          counts: Object.fromEntries(ATTENDANCE_DAYS.map((day) => [day.field, 0])),
+          counts: Object.fromEntries(REPORT_DAYS.map((day) => [day.field, 0])),
         });
       }
 
       const group = grouped.get(groupKey);
       group.alumnos += 1;
-      ATTENDANCE_DAYS.forEach((day) => {
+      REPORT_DAYS.forEach((day) => {
         if (row[day.field]) {
           group.counts[day.field] += 1;
         }
@@ -6479,11 +6719,11 @@
   function computeAttendanceReportTotals(reportRows) {
     const totals = {
       alumnos: 0,
-      counts: Object.fromEntries(ATTENDANCE_DAYS.map((day) => [day.field, 0])),
+      counts: Object.fromEntries(REPORT_DAYS.map((day) => [day.field, 0])),
     };
     reportRows.forEach((row) => {
       totals.alumnos += row.alumnos;
-      ATTENDANCE_DAYS.forEach((day) => {
+      REPORT_DAYS.forEach((day) => {
         totals.counts[day.field] += row.counts[day.field];
       });
     });
@@ -6501,6 +6741,12 @@
       return;
     }
 
+    const reportHeadRow = attendanceReportTableBody.closest("table")?.querySelector("thead tr");
+    if (reportHeadRow) {
+      reportHeadRow.innerHTML = `<th>Centro</th><th>Semana</th>${REPORT_DAYS.map(
+        (day) => `<th title="${escapeHtml(day.label)}">${escapeHtml(day.shortLabel)}</th>`
+      ).join("")}<th>Alumnos</th>`;
+    }
     const totals = computeAttendanceReportTotals(reportRows);
     const bodyRows = reportRows
       .map(
@@ -6508,7 +6754,7 @@
           <tr>
             <td>${escapeHtml(row.centro)}</td>
             <td>${escapeHtml(row.semana)}</td>
-            ${ATTENDANCE_DAYS.map((day) => `<td>${row.counts[day.field]}</td>`).join("")}
+            ${REPORT_DAYS.map((day) => `<td>${row.counts[day.field]}</td>`).join("")}
             <td>${row.alumnos}</td>
           </tr>`
       )
@@ -6517,7 +6763,7 @@
       <tr class="weekly-summary-total-row">
         <td>Totales</td>
         <td></td>
-        ${ATTENDANCE_DAYS.map((day) => `<td>${totals.counts[day.field]}</td>`).join("")}
+        ${REPORT_DAYS.map((day) => `<td>${totals.counts[day.field]}</td>`).join("")}
         <td>${totals.alumnos}</td>
       </tr>`;
 
@@ -6583,9 +6829,9 @@
       const rowHeight = 7;
       const centerWidth = 78;
       const weekWidth = 20;
-      const numericWidth = (pageWidth - margin * 2 - centerWidth - weekWidth) / (ATTENDANCE_DAYS.length + 1);
+      const numericWidth = (pageWidth - margin * 2 - centerWidth - weekWidth) / (REPORT_DAYS.length + 1);
       const totals = computeAttendanceReportTotals(attendanceReportRows);
-      const dayLabels = [...ATTENDANCE_DAYS.map((day) => day.shortLabel), "Alumnos"];
+      const dayLabels = [...REPORT_DAYS.map((day) => day.shortLabel), "Alumnos"];
       let y = margin;
 
       const drawTitle = () => {
@@ -6640,14 +6886,14 @@
         ensureSpace();
         doc.text(row.centro, margin + 1, y, { maxWidth: centerWidth - 2 });
         doc.text(row.semana, margin + centerWidth + 1, y, { maxWidth: weekWidth - 2 });
-        drawNumericCells([...ATTENDANCE_DAYS.map((day) => row.counts[day.field]), row.alumnos]);
+        drawNumericCells([...REPORT_DAYS.map((day) => row.counts[day.field]), row.alumnos]);
         y += rowHeight;
       });
 
       ensureSpace();
       doc.setFont("helvetica", "bold");
       doc.text("Totales", margin + 1, y, { maxWidth: centerWidth - 2 });
-      drawNumericCells([...ATTENDANCE_DAYS.map((day) => totals.counts[day.field]), totals.alumnos]);
+      drawNumericCells([...REPORT_DAYS.map((day) => totals.counts[day.field]), totals.alumnos]);
 
       const today = new Date().toISOString().slice(0, 10);
       doc.save(`informe-asistencia-${today}.pdf`);
@@ -6664,17 +6910,17 @@
     }
 
     const totals = computeAttendanceReportTotals(attendanceReportRows);
-    const headerCells = ["Centro", "Semana", ...ATTENDANCE_DAYS.map((day) => day.shortLabel), "Alumnos"];
+    const headerCells = ["Centro", "Semana", ...REPORT_DAYS.map((day) => day.shortLabel), "Alumnos"];
     const renderCell = (value) => `<td>${escapeHtml(String(value))}</td>`;
     const bodyRows = attendanceReportRows
       .map(
         (row) =>
-          `<tr>${renderCell(row.centro)}${renderCell(row.semana)}${ATTENDANCE_DAYS.map((day) =>
+          `<tr>${renderCell(row.centro)}${renderCell(row.semana)}${REPORT_DAYS.map((day) =>
             renderCell(row.counts[day.field])
           ).join("")}${renderCell(row.alumnos)}</tr>`
       )
       .join("");
-    const totalsRow = `<tr>${renderCell("Totales")}${renderCell("")}${ATTENDANCE_DAYS.map((day) =>
+    const totalsRow = `<tr>${renderCell("Totales")}${renderCell("")}${REPORT_DAYS.map((day) =>
       renderCell(totals.counts[day.field])
     ).join("")}${renderCell(totals.alumnos)}</tr>`;
     const headerRow = `<tr>${headerCells.map((cell) => `<th>${escapeHtml(cell)}</th>`).join("")}</tr>`;
@@ -6878,7 +7124,7 @@
       const margin = 7;
       const centerWidth = 54;
       const totalWidth = 20;
-      const weekWidth = (pageWidth - margin * 2 - centerWidth - totalWidth) / SUMMARY_WEEKS.length;
+      const weekWidth = (pageWidth - margin * 2 - centerWidth - totalWidth) / STUDENT_SUMMARY_WEEKS.length;
       const rowHeight = 12;
       let y = margin;
 
@@ -6888,8 +7134,8 @@
         doc.setFillColor(235, 239, 245);
         doc.rect(margin, y - 4.5, pageWidth - margin * 2, 7, "F");
         doc.text("Centro", margin + 1, y);
-        SUMMARY_WEEKS.forEach((week, index) => {
-          doc.text(week, margin + centerWidth + weekWidth * index + 1, y);
+        STUDENT_SUMMARY_WEEKS.forEach((week, index) => {
+          doc.text(studentSummaryWeekLabel(week), margin + centerWidth + weekWidth * index + 1, y);
         });
         doc.text("Total", pageWidth - margin - totalWidth + 1, y);
         y += 8;
@@ -6927,7 +7173,7 @@
         ensureSpace();
         doc.setFont("helvetica", "normal");
         doc.text(row.center, margin + 1, y, { maxWidth: centerWidth - 2 });
-        SUMMARY_WEEKS.forEach((week, index) => {
+        STUDENT_SUMMARY_WEEKS.forEach((week, index) => {
           drawCell(row.weeks[week], margin + centerWidth + weekWidth * index + 1, weekWidth - 1);
         });
         drawCell(row.totals, pageWidth - margin - totalWidth + 1, totalWidth - 1);
@@ -6937,7 +7183,7 @@
       ensureSpace();
       doc.setFont("helvetica", "bold");
       doc.text("Total", margin + 1, y);
-      SUMMARY_WEEKS.forEach((week, index) => {
+      STUDENT_SUMMARY_WEEKS.forEach((week, index) => {
         drawCell(report.columnTotals[week], margin + centerWidth + weekWidth * index + 1, weekWidth - 1);
       });
       drawCell(report.totals, pageWidth - margin - totalWidth + 1, totalWidth - 1);
@@ -6959,21 +7205,21 @@
     const numberCell = (value) => `<td class="number">${Number(value) || 0}</td>`;
     const summaryCells = (value) =>
       [value.total, value.nee, value.infantil, value.primaria].map(numberCell).join("");
-    const firstHeader = `<tr><th rowspan="2">Centro</th>${SUMMARY_WEEKS.map(
-      (week) => `<th colspan="4">Semana ${week}</th>`
+    const firstHeader = `<tr><th rowspan="2">Centro</th>${STUDENT_SUMMARY_WEEKS.map(
+      (week) => `<th colspan="4">${week === "13" ? "Navidad" : `Semana ${week}`}</th>`
     ).join("")}<th colspan="4">Total</th></tr>`;
-    const subHeader = `<tr>${[...SUMMARY_WEEKS, "total"]
+    const subHeader = `<tr>${[...STUDENT_SUMMARY_WEEKS, "total"]
       .map(() => "<th>Total</th><th>NEE</th><th>INF</th><th>PR</th>")
       .join("")}</tr>`;
     const bodyRows = report.rows
       .map(
         (row) =>
-          `<tr><td>${escapeHtml(row.center)}</td>${SUMMARY_WEEKS.map((week) =>
+          `<tr><td>${escapeHtml(row.center)}</td>${STUDENT_SUMMARY_WEEKS.map((week) =>
             summaryCells(row.weeks[week])
           ).join("")}${summaryCells(row.totals)}</tr>`
       )
       .join("");
-    const totalsRow = `<tr><th>Total</th>${SUMMARY_WEEKS.map((week) =>
+    const totalsRow = `<tr><th>Total</th>${STUDENT_SUMMARY_WEEKS.map((week) =>
       summaryCells(report.columnTotals[week])
     ).join("")}${summaryCells(report.totals)}</tr>`;
     const workbook = `<html xmlns:o="urn:schemas-microsoft-com:office:office"
@@ -7407,6 +7653,12 @@
         }
       });
     });
+    deleteStudentFormButton?.addEventListener("click", () => {
+      void handleStudentDelete();
+    });
+    lectivoStudentDeleteButton?.addEventListener("click", () => {
+      void handleLectivoStudentDelete();
+    });
     clearStudentFormButton.addEventListener("click", () => {
       if (studentId.value) {
         const row = studentRows.find((student) => String(student.id) === String(studentId.value));
@@ -7521,11 +7773,13 @@
         void getSupabaseClient().then((supabase) => loadAttendanceMatrix(supabase));
       }
     });
-    attendanceDayTabButtons.forEach((button) => {
-      button.addEventListener("click", () => {
-        mobileAttendanceDay = button.dataset.attendanceDay || mobileAttendanceDay;
-        renderMobileAttendanceRows();
-      });
+    attendanceDayTabs?.addEventListener("click", (event) => {
+      const button = event.target.closest("[data-attendance-day]");
+      if (!button) {
+        return;
+      }
+      mobileAttendanceDay = button.dataset.attendanceDay || mobileAttendanceDay;
+      renderMobileAttendanceRows();
     });
     attendancePresenceFilterButtons.forEach((button) => {
       button.addEventListener("click", () => {
@@ -7535,12 +7789,6 @@
       });
     });
     attendanceMobileRows?.addEventListener("click", (event) => {
-      const infoButton = event.target.closest("[data-attendance-mobile-info]");
-      if (infoButton) {
-        void toggleMobileAttendanceDetail(infoButton.dataset.attendanceMobileInfo);
-        return;
-      }
-
       const rowButton = event.target.closest("[data-attendance-mobile-id]");
       if (!rowButton) {
         return;
