@@ -15,7 +15,9 @@ from openpyxl import load_workbook
 
 
 DEFAULT_SOURCE_PATH = Path(r"C:\Users\Jr\OneDrive\JR\Tablas maestras\Tbl_Personal.xlsx")
-DEFAULT_SUPABASE_URL = "https://epbtoarkinvgcaewbtvs.supabase.co"
+# Sin URL por defecto: el proyecto antiguo (Coordinación EDP) está congelado. Indica --url/SUPABASE_URL
+# explícitamente; ojo, este script no envía el esquema "coordinacion" de Portal Laboral.
+DEFAULT_SUPABASE_URL = ""
 
 HEADER_MAP = {
     "id": "id",

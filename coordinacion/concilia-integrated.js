@@ -13,9 +13,7 @@
     "asistencia",
     "nee",
     "comedor",
-    "disponibilidad",
     "actividades",
-    "asignaciones",
   ]);
   const EMBED_MODE = new URLSearchParams(window.location.search).get("embed") === "1";
   const INITIAL_MODULE_TAB = (() => {
@@ -61,10 +59,16 @@
   const studentForm = document.querySelector("#student-form");
   const duplicateStudentFormButton = document.querySelector("#duplicate-student-form-button");
   const clearStudentFormButton = document.querySelector("#clear-student-form-button");
+  const deleteStudentFormButton = document.querySelector("#delete-student-form-button");
+  const lectivoStudentDeleteButton = document.querySelector("#lectivo-student-delete-button");
   const studentId = document.querySelector("#student-id");
   const studentCodigoClase = document.querySelector("#student-codigo-clase");
   const studentClase = document.querySelector("#student-clase");
   const studentFechaInicial = document.querySelector("#student-fecha-inicial");
+  const studentFechaFinal = document.querySelector("#student-fecha-final");
+  const studentAutorizaSolo = document.querySelector("#student-autoriza-solo");
+  const studentAutorizaSalidas = document.querySelector("#student-autoriza-salidas");
+  const studentAutorizaImagenes = document.querySelector("#student-autoriza-imagenes");
   const studentEstado = document.querySelector("#student-estado");
   const studentCodigoPersona = document.querySelector("#student-codigo-persona");
   const studentNombre = document.querySelector("#student-nombre");
@@ -185,15 +189,6 @@
   const comedorPageSize = document.querySelector("#comedor-page-size");
   const comedorPreviousPage = document.querySelector("#comedor-previous-page");
   const comedorNextPage = document.querySelector("#comedor-next-page");
-  const availabilityFiltersForm = document.querySelector("#availability-filters-form");
-  const availabilityNameFilter = document.querySelector("#availability-name-filter");
-  const availabilitySummary = document.querySelector("#availability-summary");
-  const availabilityTableBody = document.querySelector("#availability-table-body");
-  const availabilityRefreshButton = document.querySelector("#availability-refresh-button");
-  const availabilityPaginationSummary = document.querySelector("#availability-pagination-summary");
-  const availabilityPageSize = document.querySelector("#availability-page-size");
-  const availabilityPreviousPage = document.querySelector("#availability-previous-page");
-  const availabilityNextPage = document.querySelector("#availability-next-page");
   const activitiesSummary = document.querySelector("#activities-summary");
   const activityForm = document.querySelector("#activity-form");
   const activityPersonal = document.querySelector("#activity-personal");
@@ -365,40 +360,6 @@
   const viewActivityRecordsButton = document.querySelector("#view-activity-records-button");
   const duplicateActivityButton = document.querySelector("#duplicate-activity-button");
   const deleteActivityButton = document.querySelector("#delete-activity-button");
-  const assignmentsSummary = document.querySelector("#assignments-summary");
-  const assignmentsTableBody = document.querySelector("#assignments-table-body");
-  const refreshAssignmentsButton = document.querySelector("#refresh-assignments-button");
-  const openAssignmentRecordPanelButton = document.querySelector("#open-assignment-record-panel-button");
-  const openAssignmentDeletePanelButton = document.querySelector("#open-assignment-delete-panel-button");
-  const assignmentRecordPanelBackdrop = document.querySelector("#assignment-record-panel-backdrop");
-  const assignmentRecordPanel = document.querySelector("#assignment-record-panel");
-  const closeAssignmentRecordPanelButton = document.querySelector("#close-assignment-record-panel-button");
-  const assignmentRecordForm = document.querySelector("#assignment-record-form");
-  const assignmentRecordInstalacion = document.querySelector("#assignment-record-instalacion");
-  const assignmentDeletePanelBackdrop = document.querySelector("#assignment-delete-panel-backdrop");
-  const assignmentDeletePanel = document.querySelector("#assignment-delete-panel");
-  const closeAssignmentDeletePanelButton = document.querySelector("#close-assignment-delete-panel-button");
-  const assignmentDeleteForm = document.querySelector("#assignment-delete-form");
-  const assignmentDeleteList = document.querySelector("#assignment-delete-list");
-  const assignmentPanelBackdrop = document.querySelector("#assignment-panel-backdrop");
-  const assignmentEditPanel = document.querySelector("#assignment-edit-panel");
-  const assignmentEditTitle = document.querySelector("#assignment-edit-title");
-  const assignmentEditSummary = document.querySelector("#assignment-edit-summary");
-  const closeAssignmentPanelButton = document.querySelector("#close-assignment-panel-button");
-  const assignmentEditForm = document.querySelector("#assignment-edit-form");
-  const assignmentEditInstalacionId = document.querySelector("#assignment-edit-instalacion-id");
-  const assignmentEditWeek = document.querySelector("#assignment-edit-week");
-  const assignmentPreviousInstallationButton = document.querySelector("#assignment-previous-installation-button");
-  const assignmentNextInstallationButton = document.querySelector("#assignment-next-installation-button");
-  const assignmentPreviousWeekButton = document.querySelector("#assignment-previous-week-button");
-  const assignmentNextWeekButton = document.querySelector("#assignment-next-week-button");
-  const assignmentCopyNextWeekButton = document.querySelector("#assignment-copy-next-week-button");
-  const assignmentPersonalFilter = document.querySelector("#assignment-personal-filter");
-  const assignmentAvailableSelect = document.querySelector("#assignment-available-select");
-  const assignmentSelectedSelect = document.querySelector("#assignment-selected-select");
-  const assignSelectedButton = document.querySelector("#assign-selected-button");
-  const unassignSelectedButton = document.querySelector("#unassign-selected-button");
-  const clearAssignmentButton = document.querySelector("#clear-assignment-button");
   const moduleTabButtons = Array.from(document.querySelectorAll("[data-module-tab]"));
   const modulePanels = Array.from(document.querySelectorAll("[data-module-panel]"));
   const conciliaSubtabs = Array.from(document.querySelectorAll(".concilia-subtabs"));
@@ -432,10 +393,6 @@
   let comedorTotalCount = 0;
   let comedorCurrentPage = 1;
   let comedorRowsPerPage = Number(comedorPageSize?.value || 50);
-  let availabilityRows = [];
-  let availabilityTotalCount = 0;
-  let availabilityCurrentPage = 1;
-  let availabilityRowsPerPage = Number(availabilityPageSize?.value || 50);
   let activityCatalogsLoaded = false;
   let activityAllPersonalRows = [];
   let activityPersonalRows = [];
@@ -471,24 +428,21 @@
     { field: "fechas", direction: "desc" },
     { field: "horario", direction: "asc" },
   ];
-  let assignmentCatalogsLoaded = false;
-  let assignmentInstallationRows = [];
-  let assignmentPersonalRows = [];
-  let assignmentRows = [];
-  let currentAssignmentSelectedIds = new Set();
   let weeklySummaryReport = null;
   const SUMMARY_WEEKS = Array.from({ length: 11 }, (_item, index) =>
     String(index + 1).padStart(2, "0")
   );
   // Resumen semanal de Alumnado: 01-11 del verano + 12 (puente de Todos los Santos)
-  const STUDENT_SUMMARY_WEEKS = [...SUMMARY_WEEKS, "12"];
+  const STUDENT_SUMMARY_WEEKS = [...SUMMARY_WEEKS, "12", "13"];
+  // La semana 13 es el periodo de Navidad (23/12 - 08/01), con su propia columna.
+  const studentSummaryWeekLabel = (week) => (week === "13" ? "Navidad" : week);
   const getStudentSummaryWeek = (semana) => {
     const match = String(semana ?? "").trim().match(/^\d{1,2}/);
     return match ? match[0].padStart(2, "0") : "";
   };
   const CURRENT_YEAR = new Date().getFullYear();
   const STUDENT_SELECT_COLUMNS =
-    "id,codigo_clase,clase,fecha_inicial,estado,codigo_persona,apellidos,nombre,nee,documento,fecha_nacimiento,edad,movil,mail,centro,semana,alumnado,comedor,grupo";
+    "id,codigo_clase,clase,fecha_inicial,estado,codigo_persona,apellidos,nombre,nee,documento,fecha_nacimiento,edad,movil,mail,centro,semana,alumnado,comedor,grupo,fecha_final,autoriza_se_va_solo,autoriza_salidas_centro,autoriza_imagenes";
   const STUDENT_GROUP_OPTIONS = [
     "EI01",
     "EI02",
@@ -514,13 +468,145 @@
     "PR14",
     "PR15",
   ];
-  const ATTENDANCE_DAYS = [
-    { field: "asistencia_lunes", label: "lunes", shortLabel: "L" },
-    { field: "asistencia_martes", label: "martes", shortLabel: "M" },
-    { field: "asistencia_miercoles", label: "miercoles", shortLabel: "X" },
-    { field: "asistencia_jueves", label: "jueves", shortLabel: "J" },
-    { field: "asistencia_viernes", label: "viernes", shortLabel: "V" },
-  ];
+  // Pase de lista por FECHA: los dias salen del periodo de cada alumno (fecha_inicial a fecha_final, de
+  // lunes a viernes) y las marcas se guardan en concilia_usuarios_asistencias (una fila por alumno y fecha).
+  // `field` de cada dia es la fecha ISO, asi `row[day.field]` sigue valiendo para pintar y contar.
+  let ATTENDANCE_DAYS = [];
+  let REPORT_DAYS = [];
+  const WEEKDAY_LETTERS = ["D", "L", "M", "X", "J", "V", "S"];
+  const WEEKDAY_NAMES = ["domingo", "lunes", "martes", "miercoles", "jueves", "viernes", "sabado"];
+
+  function isoDateOf(date) {
+    return [
+      date.getFullYear(),
+      String(date.getMonth() + 1).padStart(2, "0"),
+      String(date.getDate()).padStart(2, "0"),
+    ].join("-");
+  }
+
+  // Dias laborables del periodo. Sin fecha final: hasta el viernes de la semana de la fecha inicial.
+  function attendancePeriodDays(inicial, final) {
+    const isIso = (value) => /^\d{4}-\d{2}-\d{2}$/.test(String(value || ""));
+    if (!isIso(inicial)) {
+      return [];
+    }
+    const start = new Date(`${inicial}T12:00:00`);
+    const end = isIso(final) ? new Date(`${final}T12:00:00`) : new Date(start);
+    if (!isIso(final)) {
+      end.setDate(end.getDate() + Math.max(5 - (start.getDay() || 7), 0));
+    }
+    const days = [];
+    const cursor = new Date(start);
+    for (let guard = 0; cursor <= end && guard < 400; guard += 1, cursor.setDate(cursor.getDate() + 1)) {
+      const weekday = cursor.getDay();
+      if (weekday === 0 || weekday === 6) {
+        continue;
+      }
+      const dd = String(cursor.getDate()).padStart(2, "0");
+      const mm = String(cursor.getMonth() + 1).padStart(2, "0");
+      days.push({
+        field: isoDateOf(cursor),
+        label: `${WEEKDAY_NAMES[weekday]} ${dd}/${mm}`,
+        shortLabel: `${WEEKDAY_LETTERS[weekday]} ${dd}/${mm}`,
+      });
+    }
+    return days;
+  }
+
+  // Avisos de autorizacion (se va solo/a, sin salidas, sin fotos) para leerlos de un vistazo, tambien en el movil.
+  function attendanceAuthorizationChips(row) {
+    const auth = row.__auth;
+    if (!auth) {
+      return "";
+    }
+    const chips = [];
+    if (auth.comedor === true) {
+      chips.push(["blue", "Comedor"]);
+    }
+    if (String(auth.nee ?? "").trim()) {
+      chips.push(["amber", "NEE"]);
+    }
+    if (auth.solo == null && auth.salidas == null && auth.imagenes == null) {
+      chips.push(["grey", "Sin formulario"]);
+    } else {
+      if (auth.solo === true) {
+        chips.push(["green", "Se va solo/a"]);
+      }
+      if (auth.salidas === false) {
+        chips.push(["red", "Sin salidas"]);
+      }
+      if (auth.imagenes === false) {
+        chips.push(["red", "Sin fotos"]);
+      }
+      if (auth.solo == null || auth.salidas == null || auth.imagenes == null) {
+        chips.push(["grey", "Formulario incompleto"]);
+      }
+    }
+    return `<span class="attendance-auth-chips">${chips
+      .map(([tone, text]) => `<span class="attendance-auth-chip attendance-auth-${tone}">${escapeHtml(text)}</span>`)
+      .join("")}</span>`;
+  }
+
+  // Une los dias de varios alumnos en una sola lista ordenada.
+  function mergeAttendanceDays(rows) {
+    const byField = new Map();
+    rows.forEach((row) => {
+      (row.__days || []).forEach((day) => byField.set(day.field, day));
+    });
+    return Array.from(byField.values()).sort((left, right) => left.field.localeCompare(right.field));
+  }
+
+  // Trae periodo y marcas de los alumnos indicados y los deja en cada fila: row.__days y row[fecha] = true/false.
+  async function attachAttendanceDates(supabase, rows) {
+    const ids = rows.map((row) => row.id).filter((id) => id != null);
+    const periods = new Map();
+    const marks = new Map();
+    for (let from = 0; from < ids.length; from += 150) {
+      const chunk = ids.slice(from, from + 150);
+      const [periodResult, markResult] = await Promise.all([
+        supabase
+          .from("concilia_usuarios")
+          .select("id,fecha_inicial,fecha_final,comedor,nee,autoriza_se_va_solo,autoriza_salidas_centro,autoriza_imagenes")
+          .in("id", chunk),
+        supabase
+          .from("concilia_usuarios_asistencias")
+          .select("usuario_id,fecha")
+          .eq("presente", true)
+          .in("usuario_id", chunk)
+          .range(0, 9999),
+      ]);
+      if (periodResult.error) {
+        throw periodResult.error;
+      }
+      if (markResult.error) {
+        throw markResult.error;
+      }
+      (periodResult.data ?? []).forEach((item) => periods.set(String(item.id), item));
+      (markResult.data ?? []).forEach((item) => {
+        const key = String(item.usuario_id);
+        if (!marks.has(key)) {
+          marks.set(key, new Set());
+        }
+        marks.get(key).add(item.fecha);
+      });
+    }
+    rows.forEach((row) => {
+      const period = periods.get(String(row.id));
+      row.__days = attendancePeriodDays(period?.fecha_inicial, period?.fecha_final);
+      row.__auth = {
+        comedor: period?.comedor === true,
+        nee: period?.nee ?? null,
+        solo: period?.autoriza_se_va_solo ?? null,
+        salidas: period?.autoriza_salidas_centro ?? null,
+        imagenes: period?.autoriza_imagenes ?? null,
+      };
+      const own = marks.get(String(row.id)) || new Set();
+      row.__days.forEach((day) => {
+        row[day.field] = own.has(day.field);
+      });
+    });
+    return rows;
+  }
   // dia_semana (concilia_lectivo_horarios) -> numero de dia dentro de la semana en curso
   // (1=lunes...7=domingo, ver getSpanishWeekday) y etiqueta corta para la cabecera.
   const LECTIVO_DAY_ORDER = {
@@ -540,8 +626,6 @@
     turno_3: "Turno 3",
     tarde: "Tarde",
   };
-  const AVAILABILITY_WEEKS = SUMMARY_WEEKS.map((week) => `semana_${week}`);
-  const ASSIGNMENT_WEEK_FIELDS = SUMMARY_WEEKS.map((week) => `semana_${week}`);
   const ACTIVITY_REPORT_WEEKS = [
     { label: "22/06-28/06", start: "2026-06-22", end: "2026-06-28" },
     { label: "29/06-05/07", start: "2026-06-29", end: "2026-07-05" },
@@ -687,19 +771,10 @@
       return;
     }
 
-    if (target === "disponibilidad") {
-      await loadAvailabilityRows();
-      return;
-    }
-
     if (target === "actividades") {
       await loadActivityCatalogs();
       await loadActivities();
       return;
-    }
-
-    if (target === "asignaciones") {
-      await loadAssignments();
     }
   }
 
@@ -758,14 +833,6 @@
     comedorPreviousPage.disabled = comedorCurrentPage <= 1;
     comedorNextPage.disabled = comedorCurrentPage >= totalPages;
     comedorPaginationSummary.textContent = `Pagina ${comedorCurrentPage} de ${totalPages}`;
-  }
-
-  function updateAvailabilityPagination() {
-    const totalPages = Math.max(1, Math.ceil(availabilityTotalCount / availabilityRowsPerPage));
-    availabilityCurrentPage = Math.min(Math.max(1, availabilityCurrentPage), totalPages);
-    availabilityPreviousPage.disabled = availabilityCurrentPage <= 1;
-    availabilityNextPage.disabled = availabilityCurrentPage >= totalPages;
-    availabilityPaginationSummary.textContent = `Pagina ${availabilityCurrentPage} de ${totalPages}`;
   }
 
   function renderStudentGroupOptions(selectedValue = "") {
@@ -855,6 +922,13 @@
                   ? `<span class="student-name-details">${details.join(" ")}</span>`
                   : ""
               }
+              ${attendanceAuthorizationChips({
+                __auth: {
+                  solo: row.autoriza_se_va_solo ?? null,
+                  salidas: row.autoriza_salidas_centro ?? null,
+                  imagenes: row.autoriza_imagenes ?? null,
+                },
+              })}
             </div>
           `;
         },
@@ -872,6 +946,21 @@
             aria-label="Comedor para ${escapeHtml(row.alumnado)}"
           />
         `,
+      },
+      {
+        field: null,
+        label: "Irse solo/a",
+        render: (row) => renderAuthorizationCell(row.autoriza_se_va_solo),
+      },
+      {
+        field: null,
+        label: "Salidas",
+        render: (row) => renderAuthorizationCell(row.autoriza_salidas_centro),
+      },
+      {
+        field: null,
+        label: "Fotos y vídeos",
+        render: (row) => renderAuthorizationCell(row.autoriza_imagenes),
       },
       {
         field: null,
@@ -960,7 +1049,7 @@
     if (!studentRows.length) {
       weeklySummary.textContent = "Sin datos cargados.";
       weeklySummaryTableBody.innerHTML =
-        '<tr><td colspan="14" class="empty-state">No hay datos para resumir.</td></tr>';
+        '<tr><td colspan="15" class="empty-state">No hay datos para resumir.</td></tr>';
       return;
     }
 
@@ -1067,7 +1156,7 @@
       weeklySummaryReport = null;
       weeklySummary.textContent = "Sin datos cargados.";
       weeklySummaryTableBody.innerHTML =
-        '<tr><td colspan="14" class="empty-state">No hay datos para resumir.</td></tr>';
+        '<tr><td colspan="15" class="empty-state">No hay datos para resumir.</td></tr>';
       return;
     }
 
@@ -2169,11 +2258,6 @@
     return day === 0 ? 7 : day;
   }
 
-  function getPersonalName(personalId) {
-    const person = assignmentPersonalRows.find((row) => Number(row.id) === Number(personalId));
-    return person?.personal || `ID ${personalId}`;
-  }
-
   function renderAttendanceDetailRow(id) {
     const detail = attendanceDetailCache.get(String(id));
     let body;
@@ -2191,8 +2275,6 @@
         <div class="lectivo-ficha-grid">
           ${field("Móvil", detail.movil)}
           ${field("Correo electrónico", detail.mail)}
-          ${field("Comedor", detail.comedor ? "Sí" : "No")}
-          ${field("NEE", String(detail.nee ?? "").trim() ? detail.nee : "No")}
         </div>`;
     }
     return `<tr class="attendance-detail-row"><td colspan="7"><div class="lectivo-ficha">${body}</div></td></tr>`;
@@ -2207,7 +2289,7 @@
         const supabase = await getSupabaseClient();
         const { data, error } = await supabase
           .from("concilia_usuarios")
-          .select("movil,mail,comedor,nee")
+          .select("movil,mail")
           .eq("id", id)
           .single();
         if (error) {
@@ -2221,20 +2303,36 @@
     renderAttendanceRows(attendanceCurrentRows);
   }
 
+  function renderAttendanceDayHeaders() {
+    const headRow = attendanceTableBody?.closest("table")?.querySelector("thead tr");
+    if (!headRow) {
+      return;
+    }
+    headRow.querySelectorAll(".attendance-day-head").forEach((cell) => cell.remove());
+    ATTENDANCE_DAYS.forEach((day) => {
+      const cell = document.createElement("th");
+      cell.className = "attendance-day-head";
+      cell.title = day.label;
+      cell.textContent = day.shortLabel;
+      headRow.appendChild(cell);
+    });
+  }
+
   function renderAttendanceRows(rows) {
     attendanceCurrentRows = rows;
+    renderAttendanceDayHeaders();
     if (!rows.length) {
       attendanceTotalCount = 0;
       attendanceSummary.textContent = "No hay alumnado para esos filtros.";
       attendanceTableBody.innerHTML =
-        '<tr><td colspan="7" class="empty-state">No hay alumnado para mostrar.</td></tr>';
+        '<tr><td colspan="2" class="empty-state">No hay alumnado para mostrar.</td></tr>';
       updateAttendancePagination();
       return;
     }
 
     attendanceTotalCount = Number(rows[0]?.total_count) || rows.length;
     const checkedCount = rows.reduce(
-      (total, row) => total + ATTENDANCE_DAYS.filter((day) => row[day.field]).length,
+      (total, row) => total + (row.__days || []).filter((day) => row[day.field]).length,
       0
     );
     attendanceSummary.textContent = `${rows.length} alumnos mostrados de ${attendanceTotalCount}. ${checkedCount} asistencias marcadas en esta pagina.`;
@@ -2242,21 +2340,6 @@
       .map(
         (row) => `
           <tr>
-            ${ATTENDANCE_DAYS.map(
-              (day) => `
-                <td class="attendance-check-cell">
-                  <span class="attendance-day-label">${escapeHtml(day.shortLabel)}</span>
-                  <input
-                    class="attendance-checkbox"
-                    type="checkbox"
-                    data-attendance-id="${escapeHtml(row.id)}"
-                    data-attendance-field="${escapeHtml(day.field)}"
-                    ${row[day.field] ? "checked" : ""}
-                    aria-label="Marcar ${escapeHtml(day.label)} para ${escapeHtml(row.alumnado)}"
-                  />
-                </td>
-              `
-            ).join("")}
             <th scope="row">
               <button
                 type="button"
@@ -2268,8 +2351,25 @@
                 <span class="lectivo-student-chevron">${String(row.id) === String(attendanceExpandedId) ? "▴" : "▾"}</span>
               </button>
               <span class="attendance-student-age">Edad: ${escapeHtml(row.edad)}</span>
+              ${attendanceAuthorizationChips(row)}
             </th>
             <td class="attendance-age-cell">${escapeHtml(row.edad)}</td>
+            ${ATTENDANCE_DAYS.map((day) =>
+              (row.__days || []).some((own) => own.field === day.field)
+                ? `
+                <td class="attendance-check-cell">
+                  <span class="attendance-day-label">${escapeHtml(day.shortLabel)}</span>
+                  <input
+                    class="attendance-checkbox"
+                    type="checkbox"
+                    data-attendance-id="${escapeHtml(row.id)}"
+                    data-attendance-field="${escapeHtml(day.field)}"
+                    ${row[day.field] ? "checked" : ""}
+                    aria-label="Marcar ${escapeHtml(day.label)} para ${escapeHtml(row.alumnado)}"
+                  />
+                </td>`
+                : '<td class="attendance-check-cell attendance-check-empty" aria-hidden="true">·</td>'
+            ).join("")}
           </tr>
           ${String(row.id) === String(attendanceExpandedId) ? renderAttendanceDetailRow(row.id) : ""}
         `
@@ -2284,25 +2384,25 @@
       return false;
     }
 
-    if (!ATTENDANCE_DAYS.some((day) => day.field === field)) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(String(field))) {
       setStatus("No se pudo actualizar asistencia: dia no valido.", "error");
       return false;
     }
 
     try {
       const supabase = await getSupabaseClient();
-      const { data, error } = await supabase
-        .from("concilia_usuarios")
-        .update({ [field]: isPresent })
-        .eq("id", id)
-        .select("id");
+      const { error } = isPresent
+        ? await supabase
+            .from("concilia_usuarios_asistencias")
+            .upsert({ usuario_id: id, fecha: field, presente: true }, { onConflict: "usuario_id,fecha" })
+        : await supabase
+            .from("concilia_usuarios_asistencias")
+            .delete()
+            .eq("usuario_id", id)
+            .eq("fecha", field);
 
       if (error) {
         throw error;
-      }
-
-      if (!data?.length) {
-        throw new Error("Supabase no devolvio ningun registro actualizado.");
       }
 
       await loadAttendanceMatrix(supabase);
@@ -2681,117 +2781,6 @@
       dateStyle: "short",
       timeStyle: "short",
     }).format(date);
-  }
-
-  function renderAvailabilityRows(rows) {
-    availabilityRows = rows;
-
-    if (!rows.length) {
-      availabilityTotalCount = 0;
-      availabilitySummary.textContent = availabilityNameFilter.value
-        ? "No hay personas con esa busqueda."
-        : "No hay disponibilidades registradas.";
-      availabilityTableBody.innerHTML =
-        '<tr><td colspan="15" class="empty-state">No hay disponibilidad para mostrar.</td></tr>';
-      updateAvailabilityPagination();
-      return;
-    }
-
-    availabilityTotalCount = Number(rows[0]?.total_count) || rows.length;
-    const availabilityMarks = rows.reduce(
-      (total, row) => total + AVAILABILITY_WEEKS.filter((week) => row[week]).length,
-      0
-    );
-    availabilitySummary.textContent = `${rows.length} personas mostradas de ${availabilityTotalCount}. ${availabilityMarks} semanas marcadas en esta pagina.`;
-    availabilityTableBody.innerHTML = rows
-      .map(
-        (row) => `
-          <tr>
-            <th scope="row">${escapeHtml(row.nombre)}</th>
-            ${AVAILABILITY_WEEKS.map((week, index) => {
-              const selected = Boolean(row[week]);
-              return `<td class="${selected ? "availability-week-cell active" : "availability-week-cell"}" data-week-label="${String(index + 1).padStart(2, "0")}">${selected ? "Si" : ""}</td>`;
-            }).join("")}
-            <td>${escapeHtml(row.observaciones || "-")}</td>
-            <td>${escapeHtml(formatDateTime(row.updated_at))}</td>
-            <td>
-              <button
-                class="compact-button danger-button"
-                type="button"
-                data-delete-availability="${escapeHtml(row.id)}"
-              >
-                Borrar
-              </button>
-            </td>
-          </tr>
-        `
-      )
-      .join("");
-    updateAvailabilityPagination();
-  }
-
-  async function loadAvailabilityRows() {
-    availabilitySummary.textContent = "Cargando disponibilidad...";
-    availabilityTableBody.innerHTML =
-      '<tr><td colspan="15" class="empty-state">Cargando disponibilidad...</td></tr>';
-
-    try {
-      const supabase = await getSupabaseClient();
-      const from = (availabilityCurrentPage - 1) * availabilityRowsPerPage;
-      const to = from + availabilityRowsPerPage - 1;
-      let query = supabase
-        .from("concilia_disponibilidad")
-        .select(
-          "id,nombre,observaciones,semana_01,semana_02,semana_03,semana_04,semana_05,semana_06,semana_07,semana_08,semana_09,semana_10,semana_11,updated_at",
-          { count: "exact" }
-        )
-        .order("updated_at", { ascending: false })
-        .order("nombre", { ascending: true })
-        .range(from, to);
-
-      const search = String(availabilityNameFilter.value || "").trim();
-      if (search) {
-        query = query.ilike("nombre", `%${search}%`);
-      }
-
-      const { data, error, count } = await query;
-      if (error) {
-        throw error;
-      }
-
-      const rows = (data ?? []).map((row) => ({
-        ...row,
-        total_count: count ?? data?.length ?? 0,
-      }));
-      renderAvailabilityRows(rows);
-    } catch (error) {
-      availabilitySummary.textContent = "No se pudo cargar la disponibilidad.";
-      availabilityTableBody.innerHTML =
-        '<tr><td colspan="15" class="empty-state">Error cargando disponibilidad.</td></tr>';
-      setStatus(`No se pudo cargar disponibilidad: ${error.message}`, "error");
-    }
-  }
-
-  async function deleteAvailabilityRow(id) {
-    const row = availabilityRows.find((item) => String(item.id) === String(id));
-    const name = row?.nombre || "esta persona";
-    const confirmed = window.confirm(`Vas a borrar la disponibilidad de ${name}.`);
-    if (!confirmed) {
-      return;
-    }
-
-    try {
-      const supabase = await getSupabaseClient();
-      const { error } = await supabase.from("concilia_disponibilidad").delete().eq("id", id);
-      if (error) {
-        throw error;
-      }
-
-      setStatus("Disponibilidad borrada correctamente.", "success");
-      await loadAvailabilityRows();
-    } catch (error) {
-      setStatus(`No se pudo borrar disponibilidad: ${error.message}`, "error");
-    }
   }
 
   function buildNeeRows() {
@@ -6404,455 +6393,6 @@
     }
   }
 
-  async function loadAssignmentCatalogs() {
-    if (assignmentCatalogsLoaded) {
-      return;
-    }
-
-    assignmentsSummary.textContent = "Cargando listas maestras...";
-
-    try {
-      const supabase = await getSupabaseClient();
-      const [installationRows, personalRows] = await Promise.all([
-        fetchCatalog(supabase, "instalaciones", "id,instalacion", "instalacion", [
-          { column: "activo", value: true },
-        ]),
-        fetchCatalog(supabase, "personal", "id,personal", "personal", [
-          { column: "vinculacion_id", operator: "in", value: [1, 2] },
-        ]),
-      ]);
-
-      assignmentInstallationRows = installationRows;
-      assignmentPersonalRows = personalRows;
-      renderAssignmentRecordOptions();
-      renderAssignmentDualLists();
-      assignmentCatalogsLoaded = true;
-    } catch (error) {
-      assignmentsSummary.textContent = "No se pudieron cargar las listas maestras.";
-      setStatus(`No se pudieron cargar las listas de asignaciones: ${error.message}`, "error");
-    }
-  }
-
-  async function loadAssignments() {
-    await loadAssignmentCatalogs();
-
-    assignmentsSummary.textContent = "Cargando asignaciones...";
-    assignmentsTableBody.innerHTML =
-      '<tr><td colspan="12" class="empty-state">Cargando asignaciones...</td></tr>';
-
-    try {
-      const supabase = await getSupabaseClient();
-      const { data, error } = await supabase
-        .from("asignaciones_detalle")
-        .select(
-          "id,instalacion_id,instalacion,semana_01,semana_02,semana_03,semana_04,semana_05,semana_06,semana_07,semana_08,semana_09,semana_10,semana_11"
-        )
-        .order("instalacion", { ascending: true });
-
-      if (error) {
-        throw error;
-      }
-
-      assignmentRows = data ?? [];
-      renderAssignmentsTable();
-    } catch (error) {
-      assignmentsSummary.textContent = "No se pudieron cargar las asignaciones.";
-      assignmentsTableBody.innerHTML =
-        '<tr><td colspan="12" class="empty-state">Error cargando asignaciones.</td></tr>';
-      setStatus(`No se pudieron cargar las asignaciones: ${error.message}`, "error");
-    }
-  }
-
-  function getAssignmentForInstallation(instalacionId) {
-    return assignmentRows.find((row) => Number(row.instalacion_id) === Number(instalacionId));
-  }
-
-  function renderAssignmentRecordOptions() {
-    const assignedInstallationIds = new Set(
-      assignmentRows.map((row) => String(row.instalacion_id))
-    );
-    const availableInstallations = assignmentInstallationRows.filter(
-      (installation) => !assignedInstallationIds.has(String(installation.id))
-    );
-
-    renderCatalogOptions(
-      assignmentRecordInstalacion,
-      availableInstallations,
-      "id",
-      "instalacion",
-      "Seleccionar instalacion"
-    );
-  }
-
-  function renderAssignmentCell(instalacionId, weekField, personalIds) {
-    const ids = Array.isArray(personalIds) ? personalIds : [];
-    const summary = ids.length
-      ? ids
-          .slice(0, 3)
-          .map((id) => getPersonalName(id))
-          .join(", ")
-      : "Sin asignar";
-    const extra = ids.length > 3 ? ` +${ids.length - 3}` : "";
-
-    return `
-      <td>
-        <button
-          class="assignment-cell-button"
-          type="button"
-          data-assignment-instalacion="${escapeHtml(instalacionId)}"
-          data-assignment-week="${escapeHtml(weekField)}"
-        >
-          <span>${escapeHtml(ids.length ? `${ids.length} pers.` : "0")}</span>
-          <small>${escapeHtml(summary)}${escapeHtml(extra)}</small>
-        </button>
-      </td>
-    `;
-  }
-
-  function renderAssignmentsTable() {
-    renderAssignmentRecordOptions();
-
-    if (!assignmentRows.length) {
-      assignmentsSummary.textContent = "No hay registros de asignaciones.";
-      assignmentsTableBody.innerHTML =
-        '<tr><td colspan="12" class="empty-state">Crea un registro para empezar a asignar personal.</td></tr>';
-      return;
-    }
-
-    assignmentsSummary.textContent = `${assignmentRows.length} registros de asignaciones`;
-    assignmentsTableBody.innerHTML = assignmentRows
-      .map((assignment) => {
-        return `
-          <tr>
-            <th scope="row">
-              ${escapeHtml(assignment.instalacion)}
-            </th>
-            ${ASSIGNMENT_WEEK_FIELDS.map((weekField) =>
-              renderAssignmentCell(
-                assignment.instalacion_id,
-                weekField,
-                assignment[weekField]
-              )
-            ).join("")}
-          </tr>
-        `;
-      })
-      .join("");
-  }
-
-  function renderAssignmentDeleteList() {
-    if (!assignmentRows.length) {
-      assignmentDeleteList.innerHTML =
-        '<p class="empty-state">No hay registros para borrar.</p>';
-      return;
-    }
-
-    assignmentDeleteList.innerHTML = assignmentRows
-      .map((assignment) => {
-        const totalAssigned = ASSIGNMENT_WEEK_FIELDS.reduce((total, weekField) => {
-          const weekValue = assignment[weekField];
-          return total + (Array.isArray(weekValue) ? weekValue.length : 0);
-        }, 0);
-
-        return `
-          <label class="assignment-delete-option">
-            <input type="checkbox" name="assignment_ids" value="${escapeHtml(assignment.id)}" />
-            <span>
-              <strong>${escapeHtml(assignment.instalacion)}</strong>
-              <small>${escapeHtml(`${totalAssigned} asignaciones semanales`)}</small>
-            </span>
-          </label>
-        `;
-      })
-      .join("");
-  }
-
-  function openAssignmentRecordPanel() {
-    void loadAssignmentCatalogs().then(() => {
-      renderAssignmentRecordOptions();
-      assignmentRecordPanel.classList.remove("hidden");
-      assignmentRecordPanelBackdrop.classList.remove("hidden");
-    });
-  }
-
-  function closeAssignmentRecordPanel() {
-    assignmentRecordForm.reset();
-    assignmentRecordPanel.classList.add("hidden");
-    assignmentRecordPanelBackdrop.classList.add("hidden");
-  }
-
-  function openAssignmentDeletePanel() {
-    void loadAssignments().then(() => {
-      renderAssignmentDeleteList();
-      assignmentDeletePanel.classList.remove("hidden");
-      assignmentDeletePanelBackdrop.classList.remove("hidden");
-    });
-  }
-
-  function closeAssignmentDeletePanel() {
-    assignmentDeleteForm.reset();
-    assignmentDeletePanel.classList.add("hidden");
-    assignmentDeletePanelBackdrop.classList.add("hidden");
-  }
-
-  async function handleAssignmentRecordSubmit(event) {
-    event.preventDefault();
-
-    const instalacionId = Number(assignmentRecordInstalacion.value);
-    if (!instalacionId) {
-      return;
-    }
-
-    try {
-      const supabase = await getSupabaseClient();
-      const { error } = await supabase
-        .from("asignaciones")
-        .insert({ instalacion_id: instalacionId });
-
-      if (error) {
-        throw error;
-      }
-
-      closeAssignmentRecordPanel();
-      await loadAssignments();
-      setStatus("Registro de asignacion creado.", "success");
-    } catch (error) {
-      setStatus(`No se pudo crear el registro: ${error.message}`, "error");
-    }
-  }
-
-  async function handleAssignmentDeleteSubmit(event) {
-    event.preventDefault();
-
-    const selectedIds = Array.from(
-      assignmentDeleteForm.querySelectorAll('input[name="assignment_ids"]:checked')
-    ).map((input) => Number(input.value));
-
-    if (!selectedIds.length) {
-      setStatus("Selecciona al menos un registro para borrar.", "error");
-      return;
-    }
-
-    const confirmed = window.confirm("¿Quieres borrar este registro de asignaciones?");
-    if (!confirmed) {
-      return;
-    }
-
-    try {
-      const supabase = await getSupabaseClient();
-      const { error } = await supabase.from("asignaciones").delete().in("id", selectedIds);
-
-      if (error) {
-        throw error;
-      }
-
-      closeAssignmentDeletePanel();
-      await loadAssignments();
-      setStatus("Registros de asignacion borrados.", "success");
-    } catch (error) {
-      setStatus(`No se pudieron borrar los registros: ${error.message}`, "error");
-    }
-  }
-
-  function openAssignmentEdit(instalacionId, weekField) {
-    const installation = assignmentInstallationRows.find(
-      (row) => Number(row.id) === Number(instalacionId)
-    );
-    const assignment = getAssignmentForInstallation(instalacionId) || {};
-    const weekNumber = weekField.replace("semana_", "");
-
-    assignmentEditInstalacionId.value = instalacionId;
-    assignmentEditWeek.value = weekField;
-    assignmentEditTitle.textContent = `Semana ${weekNumber}`;
-    assignmentEditSummary.textContent = installation?.instalacion || "";
-    assignmentPersonalFilter.value = "";
-    currentAssignmentSelectedIds = new Set((assignment[weekField] || []).map((id) => String(id)));
-    renderAssignmentDualLists();
-    syncAssignmentNavigation();
-    assignmentEditPanel.classList.remove("hidden");
-    assignmentPanelBackdrop.classList.remove("hidden");
-  }
-
-  function closeAssignmentEdit() {
-    assignmentEditForm.reset();
-    assignmentEditInstalacionId.value = "";
-    assignmentEditWeek.value = "";
-    currentAssignmentSelectedIds = new Set();
-    renderAssignmentDualLists();
-    syncAssignmentNavigation();
-    assignmentEditPanel.classList.add("hidden");
-    assignmentPanelBackdrop.classList.add("hidden");
-  }
-
-  function getAssignmentWeekIndex(weekField = assignmentEditWeek.value) {
-    return ASSIGNMENT_WEEK_FIELDS.indexOf(weekField);
-  }
-
-  function getAssignmentInstallationIndex(instalacionId = assignmentEditInstalacionId.value) {
-    return assignmentRows.findIndex(
-      (row) => Number(row.instalacion_id) === Number(instalacionId)
-    );
-  }
-
-  function syncAssignmentNavigation() {
-    const weekIndex = getAssignmentWeekIndex();
-    const installationIndex = getAssignmentInstallationIndex();
-    const hasAssignment = weekIndex >= 0 && installationIndex >= 0;
-
-    if (assignmentPreviousWeekButton) {
-      assignmentPreviousWeekButton.disabled = !hasAssignment || weekIndex <= 0;
-    }
-    if (assignmentNextWeekButton) {
-      assignmentNextWeekButton.disabled = !hasAssignment || weekIndex >= ASSIGNMENT_WEEK_FIELDS.length - 1;
-    }
-    if (assignmentCopyNextWeekButton) {
-      assignmentCopyNextWeekButton.disabled = !hasAssignment || weekIndex >= ASSIGNMENT_WEEK_FIELDS.length - 1;
-    }
-    if (assignmentPreviousInstallationButton) {
-      assignmentPreviousInstallationButton.disabled = !hasAssignment || installationIndex <= 0;
-    }
-    if (assignmentNextInstallationButton) {
-      assignmentNextInstallationButton.disabled = !hasAssignment || installationIndex >= assignmentRows.length - 1;
-    }
-  }
-
-  function navigateAssignmentWeek(delta) {
-    const weekIndex = getAssignmentWeekIndex();
-    const nextWeekField = ASSIGNMENT_WEEK_FIELDS[weekIndex + delta];
-
-    if (!nextWeekField) {
-      return;
-    }
-
-    openAssignmentEdit(assignmentEditInstalacionId.value, nextWeekField);
-  }
-
-  function navigateAssignmentInstallation(delta) {
-    const installationIndex = getAssignmentInstallationIndex();
-    const nextAssignment = assignmentRows[installationIndex + delta];
-
-    if (!nextAssignment) {
-      return;
-    }
-
-    openAssignmentEdit(nextAssignment.instalacion_id, assignmentEditWeek.value);
-  }
-
-  async function copyAssignmentToNextWeek() {
-    const instalacionId = Number(assignmentEditInstalacionId.value);
-    const weekIndex = getAssignmentWeekIndex();
-    const nextWeekField = ASSIGNMENT_WEEK_FIELDS[weekIndex + 1];
-    const personalIds = getSelectedAssignmentPersonalIds();
-
-    if (!instalacionId || !nextWeekField) {
-      setStatus("No hay semana siguiente para copiar.", "error");
-      return;
-    }
-
-    try {
-      const supabase = await getSupabaseClient();
-      const { error } = await supabase
-        .from("asignaciones")
-        .upsert({ instalacion_id: instalacionId, [nextWeekField]: personalIds }, { onConflict: "instalacion_id" });
-
-      if (error) {
-        throw error;
-      }
-
-      await loadAssignments();
-      openAssignmentEdit(instalacionId, nextWeekField);
-      setStatus("Personal copiado a la semana siguiente.", "success");
-    } catch (error) {
-      setStatus(`No se pudo copiar la asignacion: ${error.message}`, "error");
-    }
-  }
-
-  function getSelectedAssignmentPersonalIds() {
-    return Array.from(currentAssignmentSelectedIds).map((id) => Number(id));
-  }
-
-  function renderAssignmentDualLists() {
-    const filter = normalizeText(assignmentPersonalFilter?.value || "");
-    const availableRows = assignmentPersonalRows.filter((person) => {
-      const id = String(person.id);
-      return !currentAssignmentSelectedIds.has(id) && (!filter || normalizeText(person.personal).includes(filter));
-    });
-    const selectedRows = assignmentPersonalRows.filter((person) =>
-      currentAssignmentSelectedIds.has(String(person.id))
-    );
-
-    assignmentAvailableSelect.innerHTML = availableRows
-      .map(
-        (person) =>
-          `<option value="${escapeHtml(person.id)}">${escapeHtml(person.personal)}</option>`
-      )
-      .join("");
-    assignmentSelectedSelect.innerHTML = selectedRows
-      .map(
-        (person) =>
-          `<option value="${escapeHtml(person.id)}">${escapeHtml(person.personal)}</option>`
-      )
-      .join("");
-  }
-
-  function addAssignmentSelection(ids) {
-    const nextSize = currentAssignmentSelectedIds.size + ids.filter((id) => !currentAssignmentSelectedIds.has(id)).length;
-
-    if (nextSize > 20) {
-      setStatus("Solo puedes seleccionar hasta 20 personas por semana.", "error");
-      return;
-    }
-
-    ids.forEach((id) => currentAssignmentSelectedIds.add(id));
-    renderAssignmentDualLists();
-    syncAssignmentNavigation();
-  }
-
-  function removeAssignmentSelection(ids) {
-    ids.forEach((id) => currentAssignmentSelectedIds.delete(id));
-    renderAssignmentDualLists();
-    syncAssignmentNavigation();
-  }
-
-  function getSelectedOptionValues(select) {
-    return Array.from(select.selectedOptions).map((option) => option.value);
-  }
-
-  async function saveAssignmentWeek(personalIds) {
-    const instalacionId = Number(assignmentEditInstalacionId.value);
-    const weekField = assignmentEditWeek.value;
-
-    if (!instalacionId || !weekField) {
-      return;
-    }
-
-    if (personalIds.length > 20) {
-      setStatus("Solo puedes seleccionar hasta 20 personas por semana.", "error");
-      return;
-    }
-
-    try {
-      const payload = {
-        instalacion_id: instalacionId,
-        [weekField]: personalIds,
-      };
-      const supabase = await getSupabaseClient();
-      const { error } = await supabase
-        .from("asignaciones")
-        .upsert(payload, { onConflict: "instalacion_id" });
-
-      if (error) {
-        throw error;
-      }
-
-      closeAssignmentEdit();
-      await loadAssignments();
-      setStatus("Asignacion guardada.", "success");
-    } catch (error) {
-      setStatus(`No se pudo guardar la asignacion: ${error.message}`, "error");
-    }
-  }
-
   function updateSortButtons() {
     document.querySelectorAll("[data-student-sort-field]").forEach((button) => {
       const sortIndex = studentSort.findIndex(
@@ -6939,6 +6479,7 @@
     studentComedor.checked = false;
     studentGrupo.value = "";
     duplicateStudentFormButton?.classList.add("hidden");
+    deleteStudentFormButton?.classList.add("hidden");
     studentPanelTitle.textContent = "Nuevo alumno";
     studentPanelSummary.textContent = "Completa los datos del alumno.";
   }
@@ -6996,6 +6537,7 @@
       studentMovil.value = "";
       studentMail.value = "";
       duplicateStudentFormButton?.classList.add("hidden");
+    deleteStudentFormButton?.classList.add("hidden");
       studentPanelTitle.textContent = `Duplicar ${sourceName}`;
       studentPanelSummary.textContent = "Completa los datos personales para crear un alumno nuevo.";
       studentCodigoPersona.focus();
@@ -7004,12 +6546,31 @@
     }
   }
 
+  // Autorizaciones Si / No / sin formulario (null) de las tres columnas nuevas del alumnado no lectivo.
+  function triStateToSelect(value) {
+    return value === true ? "true" : value === false ? "false" : "";
+  }
+
+  function selectToTriState(select) {
+    return select?.value === "true" ? true : select?.value === "false" ? false : null;
+  }
+
+  function renderAuthorizationCell(value) {
+    const text = value === true ? "Sí" : value === false ? "No" : "—";
+    const kind = value === true ? "yes" : value === false ? "no" : "none";
+    return `<span class="student-authorization student-authorization-${kind}">${text}</span>`;
+  }
+
   function fillStudentForm(row) {
     studentForm.reset();
     studentId.value = row.id ?? "";
     studentCodigoClase.value = row.codigo_clase ?? "";
     studentClase.value = row.clase ?? "";
     studentFechaInicial.value = row.fecha_inicial ?? "";
+    studentFechaFinal.value = row.fecha_final ?? "";
+    studentAutorizaSolo.value = triStateToSelect(row.autoriza_se_va_solo);
+    studentAutorizaSalidas.value = triStateToSelect(row.autoriza_salidas_centro);
+    studentAutorizaImagenes.value = triStateToSelect(row.autoriza_imagenes);
     studentEstado.value = row.estado ?? "";
     studentCodigoPersona.value = row.codigo_persona ?? "";
     studentNombre.value = row.nombre ?? "";
@@ -7026,6 +6587,7 @@
     studentComedor.checked = Boolean(row.comedor);
     studentGrupo.value = STUDENT_GROUP_OPTIONS.includes(row.grupo) ? row.grupo : "";
     duplicateStudentFormButton?.classList.remove("hidden");
+    deleteStudentFormButton?.classList.remove("hidden");
     studentPanelTitle.textContent = `Editar ${row.alumnado || "alumno"}`;
     studentPanelSummary.textContent = "Actualiza los datos y guarda los cambios.";
   }
@@ -7083,6 +6645,10 @@
       codigo_clase: trimInputValue(studentCodigoClase),
       clase: nullableInputValue(studentClase),
       fecha_inicial: nullableInputValue(studentFechaInicial),
+      fecha_final: nullableInputValue(studentFechaFinal),
+      autoriza_se_va_solo: selectToTriState(studentAutorizaSolo),
+      autoriza_salidas_centro: selectToTriState(studentAutorizaSalidas),
+      autoriza_imagenes: selectToTriState(studentAutorizaImagenes),
       estado: nullableInputValue(studentEstado),
       codigo_persona: Number(trimInputValue(studentCodigoPersona)),
       apellidos: apellidos || null,
@@ -7099,6 +6665,62 @@
       comedor: Boolean(studentComedor.checked),
       grupo: nullableInputValue(studentGrupo),
     };
+  }
+
+  // Eliminar alumnado no lectivo (boton «Eliminar» de la ficha). Borra tambien sus marcas de asistencia (cascada).
+  async function handleStudentDelete() {
+    const id = trimInputValue(studentId);
+    if (!id) {
+      return;
+    }
+    const nombre = trimInputValue(studentAlumnado) || "este alumno";
+    if (!window.confirm(`¿Eliminar a ${nombre}? Se borraran tambien sus marcas de asistencia y no se puede deshacer.`)) {
+      return;
+    }
+    try {
+      const supabase = await getSupabaseClient();
+      const { data, error } = await supabase.from("concilia_usuarios").delete().eq("id", id).select("id");
+      if (error) {
+        throw error;
+      }
+      if (!data || !data.length) {
+        throw new Error("No se pudo borrar (sin permiso o ya no existe).");
+      }
+      closeStudentPanel();
+      setStatus("Alumno eliminado.", "success");
+      await loadStudents();
+    } catch (error) {
+      setStatus(`No se pudo eliminar el alumno: ${error.message}`, "error");
+    }
+  }
+
+  // Eliminar alumnado lectivo: borra la ficha, su horario y sus marcas de asistencia (cascada).
+  async function handleLectivoStudentDelete() {
+    const id = lectivoStudentEditingId;
+    if (!id) {
+      return;
+    }
+    const nombre = `${trimInputValue(lectivoStudentNombre)} ${trimInputValue(lectivoStudentApellidos)}`.trim() || "este alumno";
+    if (!window.confirm(`¿Eliminar a ${nombre}? Se borraran tambien su horario y sus marcas de asistencia y no se puede deshacer.`)) {
+      return;
+    }
+    try {
+      const supabase = await getSupabaseClient();
+      const { data, error } = await supabase.from("concilia_lectivo_usuarios").delete().eq("id", id).select("id");
+      if (error) {
+        throw error;
+      }
+      if (!data || !data.length) {
+        throw new Error("No se pudo borrar (sin permiso o ya no existe).");
+      }
+      setStatus("Alumno eliminado.", "success");
+      showLectivoStudentFormEmpty();
+      await loadLectivoAlumnadoCentroFilterOptions(supabase);
+      await loadLectivoStudentsList(supabase);
+      await loadLectivoAlumnadoStats(supabase);
+    } catch (error) {
+      setStatus(`No se pudo eliminar el alumno: ${error.message}`, "error");
+    }
   }
 
   async function handleStudentSubmit(event) {
@@ -7375,6 +6997,7 @@
     lectivoStudentCentroSelect.value = "";
     syncLectivoScheduleFieldsetVisibility(null);
     lectivoStudentPanelTitle.textContent = "Ficha de alumno";
+    lectivoStudentDeleteButton?.classList.add("hidden");
     lectivoStudentPanelSummary.textContent = 'Selecciona un alumno del listado o pulsa "Nuevo alumno".';
     setLectivoStudentDetailAvatar("+");
     setLectivoStudentFormEditing(false);
@@ -7392,6 +7015,7 @@
     lectivoStudentCentroSelect.value = centroId ? String(centroId) : "";
     syncLectivoScheduleFieldsetVisibility(centroId);
     lectivoStudentPanelTitle.textContent = "Nuevo alumno lectivo";
+    lectivoStudentDeleteButton?.classList.add("hidden");
     lectivoStudentPanelSummary.textContent = "Completa los datos del nuevo alumno.";
     setLectivoStudentDetailAvatar("+");
     setLectivoStudentFormEditing(true);
@@ -7438,6 +7062,7 @@
       .forEach((horario) => setLectivoScheduleCheckbox(horario.dia_semana, horario.turno, true));
 
     lectivoStudentPanelTitle.textContent = `Editar ${row.nombre} ${row.apellidos}`;
+    lectivoStudentDeleteButton?.classList.remove("hidden");
     lectivoStudentPanelSummary.textContent = "Actualiza los datos y guarda los cambios.";
     setLectivoStudentDetailAvatar(getLectivoStudentInitials(row));
     setLectivoStudentFormEditing(true);
@@ -8080,7 +7705,10 @@
     if (error) {
       throw error;
     }
-    renderAttendanceRows(data ?? []);
+    const attendanceRows = data ?? [];
+    await attachAttendanceDates(supabase, attendanceRows);
+    ATTENDANCE_DAYS = mergeAttendanceDays(attendanceRows);
+    renderAttendanceRows(attendanceRows);
     updateAttendanceSortButtons();
   }
 
@@ -8106,7 +7734,7 @@
     const centro = String(attendanceCenterFilter?.value || "").trim();
     const semana = String(attendanceWeekFilter?.value || "").trim();
     const alumnado = normalizeText(attendanceNameFilter?.value || "");
-    const selectColumns = ["centro", "semana", "alumnado", ...ATTENDANCE_DAYS.map((day) => day.field)].join(",");
+    const selectColumns = "id,centro,semana,alumnado,fecha_inicial,fecha_final";
     const pageSize = 1000;
     const rows = [];
 
@@ -8138,6 +7766,8 @@
       }
     }
 
+    await attachAttendanceDates(supabase, rows);
+    REPORT_DAYS = mergeAttendanceDays(rows);
     return rows;
   }
 
@@ -8154,13 +7784,13 @@
           centro,
           semana,
           alumnos: 0,
-          counts: Object.fromEntries(ATTENDANCE_DAYS.map((day) => [day.field, 0])),
+          counts: Object.fromEntries(REPORT_DAYS.map((day) => [day.field, 0])),
         });
       }
 
       const group = grouped.get(groupKey);
       group.alumnos += 1;
-      ATTENDANCE_DAYS.forEach((day) => {
+      REPORT_DAYS.forEach((day) => {
         if (row[day.field]) {
           group.counts[day.field] += 1;
         }
@@ -8179,11 +7809,11 @@
   function computeAttendanceReportTotals(reportRows) {
     const totals = {
       alumnos: 0,
-      counts: Object.fromEntries(ATTENDANCE_DAYS.map((day) => [day.field, 0])),
+      counts: Object.fromEntries(REPORT_DAYS.map((day) => [day.field, 0])),
     };
     reportRows.forEach((row) => {
       totals.alumnos += row.alumnos;
-      ATTENDANCE_DAYS.forEach((day) => {
+      REPORT_DAYS.forEach((day) => {
         totals.counts[day.field] += row.counts[day.field];
       });
     });
@@ -8201,6 +7831,12 @@
       return;
     }
 
+    const reportHeadRow = attendanceReportTableBody.closest("table")?.querySelector("thead tr");
+    if (reportHeadRow) {
+      reportHeadRow.innerHTML = `<th>Centro</th><th>Semana</th>${REPORT_DAYS.map(
+        (day) => `<th title="${escapeHtml(day.label)}">${escapeHtml(day.shortLabel)}</th>`
+      ).join("")}<th>Alumnos</th>`;
+    }
     const totals = computeAttendanceReportTotals(reportRows);
     const bodyRows = reportRows
       .map(
@@ -8208,7 +7844,7 @@
           <tr>
             <td>${escapeHtml(row.centro)}</td>
             <td>${escapeHtml(row.semana)}</td>
-            ${ATTENDANCE_DAYS.map((day) => `<td>${row.counts[day.field]}</td>`).join("")}
+            ${REPORT_DAYS.map((day) => `<td>${row.counts[day.field]}</td>`).join("")}
             <td>${row.alumnos}</td>
           </tr>`
       )
@@ -8217,7 +7853,7 @@
       <tr class="weekly-summary-total-row">
         <td>Totales</td>
         <td></td>
-        ${ATTENDANCE_DAYS.map((day) => `<td>${totals.counts[day.field]}</td>`).join("")}
+        ${REPORT_DAYS.map((day) => `<td>${totals.counts[day.field]}</td>`).join("")}
         <td>${totals.alumnos}</td>
       </tr>`;
 
@@ -8283,9 +7919,9 @@
       const rowHeight = 7;
       const centerWidth = 78;
       const weekWidth = 20;
-      const numericWidth = (pageWidth - margin * 2 - centerWidth - weekWidth) / (ATTENDANCE_DAYS.length + 1);
+      const numericWidth = (pageWidth - margin * 2 - centerWidth - weekWidth) / (REPORT_DAYS.length + 1);
       const totals = computeAttendanceReportTotals(attendanceReportRows);
-      const dayLabels = [...ATTENDANCE_DAYS.map((day) => day.shortLabel), "Alumnos"];
+      const dayLabels = [...REPORT_DAYS.map((day) => day.shortLabel), "Alumnos"];
       let y = margin;
 
       const drawTitle = () => {
@@ -8340,14 +7976,14 @@
         ensureSpace();
         doc.text(row.centro, margin + 1, y, { maxWidth: centerWidth - 2 });
         doc.text(row.semana, margin + centerWidth + 1, y, { maxWidth: weekWidth - 2 });
-        drawNumericCells([...ATTENDANCE_DAYS.map((day) => row.counts[day.field]), row.alumnos]);
+        drawNumericCells([...REPORT_DAYS.map((day) => row.counts[day.field]), row.alumnos]);
         y += rowHeight;
       });
 
       ensureSpace();
       doc.setFont("helvetica", "bold");
       doc.text("Totales", margin + 1, y, { maxWidth: centerWidth - 2 });
-      drawNumericCells([...ATTENDANCE_DAYS.map((day) => totals.counts[day.field]), totals.alumnos]);
+      drawNumericCells([...REPORT_DAYS.map((day) => totals.counts[day.field]), totals.alumnos]);
 
       const today = new Date().toISOString().slice(0, 10);
       doc.save(`informe-asistencia-${today}.pdf`);
@@ -8364,17 +8000,17 @@
     }
 
     const totals = computeAttendanceReportTotals(attendanceReportRows);
-    const headerCells = ["Centro", "Semana", ...ATTENDANCE_DAYS.map((day) => day.shortLabel), "Alumnos"];
+    const headerCells = ["Centro", "Semana", ...REPORT_DAYS.map((day) => day.shortLabel), "Alumnos"];
     const renderCell = (value) => `<td>${escapeHtml(String(value))}</td>`;
     const bodyRows = attendanceReportRows
       .map(
         (row) =>
-          `<tr>${renderCell(row.centro)}${renderCell(row.semana)}${ATTENDANCE_DAYS.map((day) =>
+          `<tr>${renderCell(row.centro)}${renderCell(row.semana)}${REPORT_DAYS.map((day) =>
             renderCell(row.counts[day.field])
           ).join("")}${renderCell(row.alumnos)}</tr>`
       )
       .join("");
-    const totalsRow = `<tr>${renderCell("Totales")}${renderCell("")}${ATTENDANCE_DAYS.map((day) =>
+    const totalsRow = `<tr>${renderCell("Totales")}${renderCell("")}${REPORT_DAYS.map((day) =>
       renderCell(totals.counts[day.field])
     ).join("")}${renderCell(totals.alumnos)}</tr>`;
     const headerRow = `<tr>${headerCells.map((cell) => `<th>${escapeHtml(cell)}</th>`).join("")}</tr>`;
@@ -9067,7 +8703,7 @@
         doc.rect(margin, y - 4.5, pageWidth - margin * 2, 7, "F");
         doc.text("Centro", margin + 1, y);
         STUDENT_SUMMARY_WEEKS.forEach((week, index) =>
-          doc.text(week, margin + centerWidth + weekWidth * index + 1, y)
+          doc.text(studentSummaryWeekLabel(week), margin + centerWidth + weekWidth * index + 1, y)
         );
         doc.text("Total", pageWidth - margin - totalWidth + 1, y);
         y += 8;
@@ -9131,7 +8767,7 @@
     const summaryCells = (value) =>
       [value.total, value.nee, value.infantil, value.primaria].map(numberCell).join("");
     const firstHeader = `<tr><th rowspan="2">Centro</th>${STUDENT_SUMMARY_WEEKS.map(
-      (week) => `<th colspan="4">Semana ${week}</th>`
+      (week) => `<th colspan="4">${week === "13" ? "Navidad" : `Semana ${week}`}</th>`
     ).join("")}<th colspan="4">Total</th></tr>`;
     const subHeader = `<tr>${[...STUDENT_SUMMARY_WEEKS, "total"]
       .map(() => "<th>Total</th><th>NEE</th><th>INF</th><th>PR</th>")
@@ -9262,17 +8898,13 @@
       neeTotalCount = 0;
       comedorRows = [];
       comedorTotalCount = 0;
-      availabilityRows = [];
-      availabilityTotalCount = 0;
       studentsCurrentPage = 1;
       attendanceCurrentPage = 1;
       neeCurrentPage = 1;
       comedorCurrentPage = 1;
-      availabilityCurrentPage = 1;
       renderStudentsTable();
       renderWeeklySummary();
       renderAttendanceRows([]);
-      renderAvailabilityRows([]);
       buildNeeRows();
       renderNeeTable();
       renderComedorRows([]);
@@ -9360,16 +8992,12 @@
       studentsTotalCount = 0;
       attendanceTotalCount = 0;
       neeTotalCount = 0;
-      availabilityRows = [];
-      availabilityTotalCount = 0;
       studentsCurrentPage = 1;
       attendanceCurrentPage = 1;
       neeCurrentPage = 1;
-      availabilityCurrentPage = 1;
       renderStudentsTable();
       renderWeeklySummary();
       renderAttendanceRows([]);
-      renderAvailabilityRows([]);
       buildNeeRows();
       renderNeeTable();
       showLogin();
@@ -9568,6 +9196,12 @@
           openLectivoStudentEdit(targetId);
         }
       });
+    });
+    deleteStudentFormButton?.addEventListener("click", () => {
+      void handleStudentDelete();
+    });
+    lectivoStudentDeleteButton?.addEventListener("click", () => {
+      void handleLectivoStudentDelete();
     });
     clearStudentFormButton.addEventListener("click", () => {
       if (studentId.value) {
@@ -9798,55 +9432,6 @@
         }
         checkbox.disabled = false;
       });
-    });
-    availabilityFiltersForm?.addEventListener("input", () => {
-      availabilityCurrentPage = 1;
-      void loadAvailabilityRows();
-    });
-    availabilityFiltersForm?.addEventListener("submit", (event) => {
-      event.preventDefault();
-      availabilityCurrentPage = 1;
-      void loadAvailabilityRows();
-    });
-    availabilityFiltersForm?.addEventListener("change", () => {
-      availabilityCurrentPage = 1;
-      void loadAvailabilityRows();
-    });
-    availabilityFiltersForm?.addEventListener("click", (event) => {
-      const button = event.target.closest("[data-reset-filter]");
-      if (
-        !button ||
-        !resetNamedFormControl(availabilityFiltersForm, button.dataset.resetFilter)
-      ) {
-        return;
-      }
-
-      availabilityCurrentPage = 1;
-      void loadAvailabilityRows();
-    });
-    availabilityRefreshButton?.addEventListener("click", () => {
-      void loadAvailabilityRows();
-    });
-    availabilityPageSize?.addEventListener("change", () => {
-      availabilityRowsPerPage = Number(availabilityPageSize.value);
-      availabilityCurrentPage = 1;
-      void loadAvailabilityRows();
-    });
-    availabilityPreviousPage?.addEventListener("click", () => {
-      availabilityCurrentPage -= 1;
-      void loadAvailabilityRows();
-    });
-    availabilityNextPage?.addEventListener("click", () => {
-      availabilityCurrentPage += 1;
-      void loadAvailabilityRows();
-    });
-    availabilityTableBody?.addEventListener("click", (event) => {
-      const button = event.target.closest("[data-delete-availability]");
-      if (!button) {
-        return;
-      }
-
-      void deleteAvailabilityRow(button.dataset.deleteAvailability);
     });
     activityForm.addEventListener("submit", (event) => {
       void handleActivitySubmit(event);
@@ -10106,64 +9691,6 @@
     duplicateActivityButton.addEventListener("click", duplicateActivityToCreateForm);
     deleteActivityButton.addEventListener("click", () => {
       void handleActivityDelete();
-    });
-    refreshAssignmentsButton.addEventListener("click", () => {
-      void loadAssignments();
-    });
-    openAssignmentRecordPanelButton.addEventListener("click", openAssignmentRecordPanel);
-    openAssignmentDeletePanelButton.addEventListener("click", openAssignmentDeletePanel);
-    closeAssignmentRecordPanelButton.addEventListener("click", closeAssignmentRecordPanel);
-    assignmentRecordPanelBackdrop.addEventListener("click", closeAssignmentRecordPanel);
-    assignmentRecordForm.addEventListener("submit", (event) => {
-      void handleAssignmentRecordSubmit(event);
-    });
-    closeAssignmentDeletePanelButton.addEventListener("click", closeAssignmentDeletePanel);
-    assignmentDeletePanelBackdrop.addEventListener("click", closeAssignmentDeletePanel);
-    assignmentDeleteForm.addEventListener("submit", (event) => {
-      void handleAssignmentDeleteSubmit(event);
-    });
-    assignmentsTableBody.addEventListener("click", (event) => {
-      const button = event.target.closest("[data-assignment-instalacion]");
-      if (!button) {
-        return;
-      }
-
-      openAssignmentEdit(button.dataset.assignmentInstalacion, button.dataset.assignmentWeek);
-    });
-    closeAssignmentPanelButton.addEventListener("click", closeAssignmentEdit);
-    assignmentPanelBackdrop.addEventListener("click", closeAssignmentEdit);
-    clearAssignmentButton.addEventListener("click", () => {
-      currentAssignmentSelectedIds = new Set();
-      renderAssignmentDualLists();
-      syncAssignmentNavigation();
-    });
-    assignmentPreviousWeekButton?.addEventListener("click", () => navigateAssignmentWeek(-1));
-    assignmentNextWeekButton?.addEventListener("click", () => navigateAssignmentWeek(1));
-    assignmentPreviousInstallationButton?.addEventListener("click", () =>
-      navigateAssignmentInstallation(-1)
-    );
-    assignmentNextInstallationButton?.addEventListener("click", () =>
-      navigateAssignmentInstallation(1)
-    );
-    assignmentCopyNextWeekButton?.addEventListener("click", () => {
-      void copyAssignmentToNextWeek();
-    });
-    assignmentPersonalFilter.addEventListener("input", renderAssignmentDualLists);
-    assignSelectedButton.addEventListener("click", () => {
-      addAssignmentSelection(getSelectedOptionValues(assignmentAvailableSelect));
-    });
-    unassignSelectedButton.addEventListener("click", () => {
-      removeAssignmentSelection(getSelectedOptionValues(assignmentSelectedSelect));
-    });
-    assignmentAvailableSelect.addEventListener("dblclick", () => {
-      addAssignmentSelection(getSelectedOptionValues(assignmentAvailableSelect));
-    });
-    assignmentSelectedSelect.addEventListener("dblclick", () => {
-      removeAssignmentSelection(getSelectedOptionValues(assignmentSelectedSelect));
-    });
-    assignmentEditForm.addEventListener("submit", (event) => {
-      event.preventDefault();
-      void saveAssignmentWeek(getSelectedAssignmentPersonalIds());
     });
     neeTableBody.addEventListener("change", (event) => {
       const checkbox = event.target.closest(".nee-checkbox");

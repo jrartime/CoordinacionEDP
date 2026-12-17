@@ -23,7 +23,9 @@ import urllib.request
 from datetime import datetime
 from pathlib import Path
 
-DEFAULT_SUPABASE_URL = "https://epbtoarkinvgcaewbtvs.supabase.co"
+# Sin URL por defecto: el proyecto antiguo (Coordinación EDP) está congelado. Indica --url/SUPABASE_URL
+# explícitamente; ojo, este script no envía el esquema "coordinacion" de Portal Laboral.
+DEFAULT_SUPABASE_URL = ""
 # PostgREST limita a 1000 filas por peticion (db-max-rows), asi que la pagina no
 # puede ser mayor o el bucle cortaria en la primera vuelta.
 PAGE_SIZE = 1000

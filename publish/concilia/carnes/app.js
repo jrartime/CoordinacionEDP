@@ -1,31 +1,21 @@
 ﻿(function () {
   "use strict";
 
-  const TEMPLATE_CONFIGS = {
-    default: {
-      url: "./plantilla-todos-los-santos.png",
-      width: 1004,
-      height: 650,
-      centerX: 502,
-      nameLines: [
-        { y: 330, maxWidth: 800, maxSize: 60, minSize: 30 },
-        { y: 420, maxWidth: 800, maxSize: 60, minSize: 30 },
-      ],
-      centerLine: { x: 495, y: 580, maxWidth: 700, maxSize: 40, minSize: 22 },
-    },
-    pequecampus: {
-      url: "./plantilla-pequecampus.png",
-      width: 1004,
-      height: 650,
-      centerX: 502,
-      nameLines: [
-        { y: 340, maxWidth: 730, maxSize: 52, minSize: 28 },
-        { y: 436, maxWidth: 730, maxSize: 52, minSize: 28 },
-      ],
-      centerLine: { x: 494, y: 574, maxWidth: 720, maxSize: 36, minSize: 22 },
-    },
+  // Plantilla de Navidad 2026 (1024x768). Las dos líneas de puntos para el nombre
+  // están en y≈318 y y≈418, y la del colegio en y≈648; el texto se apoya encima
+  // (la base del texto queda en y-8) y no lleva fondo blanco para no tapar la línea.
+  const TEMPLATE_CONFIG = {
+    url: "./plantilla-navidad.jpg",
+    width: 1024,
+    height: 768,
+    centerX: 512,
+    backdrop: false,
+    nameLines: [
+      { y: 324, maxWidth: 780, maxSize: 58, minSize: 28 },
+      { y: 424, maxWidth: 780, maxSize: 58, minSize: 28 },
+    ],
+    centerLine: { x: 510, y: 646, maxWidth: 520, maxSize: 34, minSize: 18 },
   };
-  const PEQUECAMPUS_CENTER_KEY = "pistas de tenis y padel de parque del oeste";
 
   const form = document.querySelector("#email-form");
   const emailInput = document.querySelector("#email-input");
@@ -70,16 +60,6 @@
       .replaceAll("<", "&lt;")
       .replaceAll(">", "&gt;")
       .replaceAll('"', "&quot;");
-  }
-
-  function getTemplateConfig(row) {
-    const centerKey = normalizeKey(row?.centro);
-    const isPequecampusCenter =
-      centerKey === PEQUECAMPUS_CENTER_KEY ||
-      (centerKey.includes("tenis") &&
-        centerKey.includes("padel") &&
-        centerKey.includes("parque del oeste"));
-    return isPequecampusCenter ? TEMPLATE_CONFIGS.pequecampus : TEMPLATE_CONFIGS.default;
   }
 
   function loadTemplateImage(template) {
@@ -151,23 +131,25 @@
     return best;
   }
 
-  function drawTextWithBackdrop(ctx, text, x, y, maxWidth, fontSize, font) {
+  function drawTextWithBackdrop(ctx, text, x, y, maxWidth, fontSize, font, backdrop = true) {
     if (!text) {
       return;
     }
 
     ctx.font = font;
-    const metrics = ctx.measureText(text);
-    const width = Math.min(metrics.width + 28, maxWidth + 32);
-    const height = Math.ceil(fontSize * 1.24);
-    ctx.fillStyle = "rgba(255, 255, 255, 0.94)";
-    ctx.fillRect(x - width / 2, y - height + 7, width, height);
+    if (backdrop) {
+      const metrics = ctx.measureText(text);
+      const width = Math.min(metrics.width + 28, maxWidth + 32);
+      const height = Math.ceil(fontSize * 1.24);
+      ctx.fillStyle = "rgba(255, 255, 255, 0.94)";
+      ctx.fillRect(x - width / 2, y - height + 7, width, height);
+    }
     ctx.fillStyle = "#111827";
     ctx.fillText(text, x, y - 8);
   }
 
   async function createCardDataUrl(row) {
-    const templateConfig = getTemplateConfig(row);
+    const templateConfig = TEMPLATE_CONFIG;
     const template = await loadTemplateImage(templateConfig);
     const canvas = document.createElement("canvas");
     canvas.width = templateConfig.width;
@@ -200,7 +182,8 @@
         nameLinesConfig[index].y,
         nameLinesConfig[index].maxWidth,
         nameSize,
-        nameFont
+        nameFont,
+        templateConfig.backdrop
       );
     });
 
@@ -221,7 +204,8 @@
       centerLineConfig.y,
       centerLineConfig.maxWidth,
       centerSize,
-      `700 ${centerSize}px ${nameFontFamily}`
+      `700 ${centerSize}px ${nameFontFamily}`,
+      templateConfig.backdrop
     );
 
     return canvas.toDataURL("image/png");

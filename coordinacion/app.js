@@ -28,8 +28,6 @@ const CONCILIA_CLONED_TABS = [
   { key: "concilia_alumnado", label: "Concilia Alumnado" },
   { key: "concilia_asistencia", label: "Concilia Asistencia" },
   { key: "concilia_nee", label: "Concilia NEE" },
-  { key: "concilia_disponibilidad", label: "Concilia Disponibilidad" },
-  { key: "concilia_asignaciones", label: "Concilia Asignaciones" },
 ];
 const CONCILIA_TAB_KEY = "concilia";
 const CONCILIA_LEGACY_TAB_KEYS = new Set(CONCILIA_CLONED_TABS.map((tab) => tab.key));
@@ -41,8 +39,6 @@ const CONCILIA_MODULE_BY_TAB_KEY = {
   concilia_alumnado: "alumnado",
   concilia_asistencia: "asistencia",
   concilia_nee: "nee",
-  concilia_disponibilidad: "disponibilidad",
-  concilia_asignaciones: "asignaciones",
   actividades: "actividades",
 };
 const PRIVATE_TAB_TARGETS = new Set([

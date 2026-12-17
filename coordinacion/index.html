@@ -30,8 +30,8 @@
       }
     </style>
     <link rel="preconnect" href="https://esm.sh" />
-    <link rel="preconnect" href="https://epbtoarkinvgcaewbtvs.supabase.co" />
-    <link rel="stylesheet" href="./concilia-integrated.css?v=20261118-2" />
+    <link rel="preconnect" href="https://qjqhnjgznrtsgfowkzvw.supabase.co" />
+    <link rel="stylesheet" href="./concilia-integrated.css?v=20261217-1" />
     <link rel="stylesheet" href="./styles.css?v=20261202-9" />
   </head>
   <body>
@@ -7427,12 +7427,6 @@
           <button class="module-tab-button" type="button" data-module-tab="comedor" aria-pressed="false">
             Comedor
           </button>
-          <button class="module-tab-button" type="button" data-module-tab="disponibilidad" aria-pressed="false">
-            Disponibilidad
-          </button>
-          <button class="module-tab-button" type="button" data-module-tab="asignaciones" aria-pressed="false">
-            Asignaciones
-          </button>
         </nav>
         <section id="module-panel-alumnado" class="module-card" data-module-panel="alumnado">
           <div class="module-header">
@@ -7729,6 +7723,9 @@
                     <button id="lectivo-student-back-button" type="button" class="secondary-button">
                       Cancelar
                     </button>
+                    <button id="lectivo-student-delete-button" type="button" class="danger-button hidden">
+                      Eliminar
+                    </button>
                     <button type="submit" form="lectivo-student-form">Guardar alumno</button>
                   </div>
                 </div>
@@ -7960,6 +7957,7 @@
                     <th>10</th>
                     <th>11</th>
                     <th>12</th>
+                    <th>Navidad</th>
                     <th>Total</th>
                   </tr>
                 </thead>
@@ -8125,9 +8123,48 @@
                 </label>
               </div>
 
+              <div class="side-field-row cols-3">
+                <label>
+                  Fecha final
+                  <input id="student-fecha-final" name="fecha_final" type="date" />
+                </label>
+
+                <label>
+                  Autoriza: irse solo/a a casa
+                  <select id="student-autoriza-solo" name="autoriza_se_va_solo">
+                    <option value="">Sin formulario / no indicado</option>
+                    <option value="true">Sí</option>
+                    <option value="false">No</option>
+                  </select>
+                </label>
+
+                <label>
+                  Autoriza: salidas al exterior
+                  <select id="student-autoriza-salidas" name="autoriza_salidas_centro">
+                    <option value="">Sin formulario / no indicado</option>
+                    <option value="true">Sí</option>
+                    <option value="false">No</option>
+                  </select>
+                </label>
+              </div>
+
+              <div class="side-field-row cols-3">
+                <label>
+                  Autoriza: fotos y vídeos
+                  <select id="student-autoriza-imagenes" name="autoriza_imagenes">
+                    <option value="">Sin formulario / no indicado</option>
+                    <option value="true">Sí</option>
+                    <option value="false">No</option>
+                  </select>
+                </label>
+              </div>
+
               <div class="activity-actions">
                 <button id="duplicate-student-form-button" class="secondary-button hidden" type="button">
                   Duplicar
+                </button>
+                <button id="delete-student-form-button" class="danger-button hidden" type="button">
+                  Eliminar
                 </button>
                 <button id="clear-student-form-button" class="secondary-button" type="button">
                   Limpiar
@@ -8246,11 +8283,6 @@
             <table class="attendance-table">
               <thead>
                 <tr>
-                  <th>L</th>
-                  <th>M</th>
-                  <th>X</th>
-                  <th>J</th>
-                  <th>V</th>
                   <th>
                     <button class="sort-button" type="button" data-attendance-sort-field="alumnado">
                       Alumnado
@@ -8369,11 +8401,6 @@
                   <tr>
                     <th>Centro</th>
                     <th>Semana</th>
-                    <th>L</th>
-                    <th>M</th>
-                    <th>X</th>
-                    <th>J</th>
-                    <th>V</th>
                     <th>Alumnos</th>
                   </tr>
                 </thead>
@@ -8647,104 +8674,6 @@
                 Anterior
               </button>
               <button id="comedor-next-page" class="secondary-button" type="button">
-                Siguiente
-              </button>
-            </div>
-          </div>
-        </section>
-
-        <section
-          id="module-panel-disponibilidad"
-          class="module-card hidden"
-          data-module-panel="disponibilidad"
-        >
-          <div class="module-header">
-            <div class="section-heading">
-              <p class="eyebrow">Disponibilidad</p>
-              <h2>Personas apuntadas</h2>
-            </div>
-          </div>
-          <div class="results-toolbar section-summary-toolbar">
-            <div class="results-summary">
-              <p id="availability-summary" class="summary-chip">Cargando disponibilidad...</p>
-            </div>
-            <div class="header-actions">
-              <a class="secondary-link" href="https://concilia.edpsl.es/disponibilidad.html" target="_blank" rel="noopener">
-                Abrir web publica
-              </a>
-              <button id="availability-refresh-button" type="button" class="secondary-button">Actualizar</button>
-            </div>
-          </div>
-
-          <form id="availability-filters-form" class="filters-grid records-filters-compact availability-filters-grid">
-            <label class="filter-field">
-              Buscar persona
-              <div class="filter-control-row">
-                <input
-                  id="availability-name-filter"
-                  name="availability_name"
-                  type="search"
-                  autocomplete="off"
-                  placeholder="Nombre o apellidos"
-                />
-                <button
-                  type="button"
-                  class="filter-reset-button"
-                  data-reset-filter="availability_name"
-                  aria-label="Restablecer busqueda"
-                  title="Restablecer"
-                >
-                  x
-                </button>
-              </div>
-            </label>
-          </form>
-
-          <div class="table-wrap availability-table-wrap">
-            <table class="availability-table">
-              <thead>
-                <tr>
-                  <th>Persona</th>
-                  <th>01</th>
-                  <th>02</th>
-                  <th>03</th>
-                  <th>04</th>
-                  <th>05</th>
-                  <th>06</th>
-                  <th>07</th>
-                  <th>08</th>
-                  <th>09</th>
-                  <th>10</th>
-                  <th>11</th>
-                  <th>Observaciones</th>
-                  <th>Actualizado</th>
-                  <th>Acciones</th>
-                </tr>
-              </thead>
-              <tbody id="availability-table-body">
-                <tr>
-                  <td colspan="15" class="empty-state">Cargando disponibilidad...</td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
-
-          <div class="pagination-bar">
-            <p id="availability-pagination-summary">Pagina 1 de 1</p>
-            <div class="pagination-controls">
-              <label>
-                Filas
-                <select id="availability-page-size">
-                  <option value="25">25</option>
-                  <option value="50" selected>50</option>
-                  <option value="100">100</option>
-                  <option value="200">200</option>
-                </select>
-              </label>
-              <button id="availability-previous-page" class="secondary-button" type="button">
-                Anterior
-              </button>
-              <button id="availability-next-page" class="secondary-button" type="button">
                 Siguiente
               </button>
             </div>
@@ -9546,236 +9475,6 @@
                   Eliminar
                 </button>
                 <button type="submit">Guardar cambios</button>
-              </div>
-            </form>
-          </aside>
-        </section>
-
-        <section
-          id="module-panel-asignaciones"
-          class="module-card hidden"
-          data-module-panel="asignaciones"
-        >
-          <div class="module-header">
-            <div class="section-heading">
-              <p class="eyebrow">Asignaciones</p>
-              <h2>Personal por instalacion y semana</h2>
-            </div>
-          </div>
-          <div class="results-toolbar section-summary-toolbar">
-            <div class="results-summary">
-              <p id="assignments-summary" class="summary-chip">Cargando asignaciones...</p>
-            </div>
-            <div class="header-actions">
-              <button
-                id="open-assignment-record-panel-button"
-                class="tooltip-button"
-                type="button"
-                aria-label="Nuevo registro"
-              >
-                <svg class="button-icon" aria-hidden="true">
-                  <use href="./icons.svg#icon-new"></use>
-                </svg>
-              </button>
-              <button
-                id="open-assignment-delete-panel-button"
-                class="danger-button tooltip-button"
-                type="button"
-                aria-label="Borrar registros"
-              >
-                <svg class="button-icon" aria-hidden="true">
-                  <use href="./icons.svg#icon-delete"></use>
-                </svg>
-              </button>
-              <button id="refresh-assignments-button" type="button" class="secondary-button">
-                Actualizar
-              </button>
-            </div>
-          </div>
-
-          <div class="table-wrap assignments-table-wrap">
-            <table class="assignments-table">
-              <thead>
-                <tr>
-                  <th>Instalacion</th>
-                  <th>01</th>
-                  <th>02</th>
-                  <th>03</th>
-                  <th>04</th>
-                  <th>05</th>
-                  <th>06</th>
-                  <th>07</th>
-                  <th>08</th>
-                  <th>09</th>
-                  <th>10</th>
-                  <th>11</th>
-                </tr>
-              </thead>
-              <tbody id="assignments-table-body">
-                <tr>
-                  <td colspan="12" class="empty-state">Cargando asignaciones...</td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
-
-          <div id="assignment-record-panel-backdrop" class="panel-backdrop hidden"></div>
-          <aside
-            id="assignment-record-panel"
-            class="side-panel hidden"
-            aria-labelledby="assignment-record-title"
-          >
-            <div class="side-panel-header">
-              <div class="section-heading">
-                <p class="eyebrow">Asignaciones</p>
-                <h2 id="assignment-record-title">Nuevo registro</h2>
-              </div>
-              <button
-                id="close-assignment-record-panel-button"
-                class="secondary-button compact-button"
-                type="button"
-              >
-                Cerrar
-              </button>
-            </div>
-
-            <form id="assignment-record-form" class="assignment-edit-form">
-              <label>
-                Instalacion
-                <select id="assignment-record-instalacion" name="instalacion_id" required>
-                  <option value="">Seleccionar instalacion</option>
-                </select>
-              </label>
-
-              <div class="activity-actions">
-                <button type="submit">Crear registro</button>
-              </div>
-            </form>
-          </aside>
-
-          <div id="assignment-delete-panel-backdrop" class="panel-backdrop hidden"></div>
-          <aside
-            id="assignment-delete-panel"
-            class="side-panel hidden"
-            aria-labelledby="assignment-delete-title"
-          >
-            <div class="side-panel-header">
-              <div class="section-heading">
-                <p class="eyebrow">Asignaciones</p>
-                <h2 id="assignment-delete-title">Borrar registros</h2>
-                <p>Marca los registros que quieres eliminar.</p>
-              </div>
-              <button
-                id="close-assignment-delete-panel-button"
-                class="secondary-button compact-button"
-                type="button"
-              >
-                Cerrar
-              </button>
-            </div>
-
-            <form id="assignment-delete-form" class="assignment-edit-form">
-              <div id="assignment-delete-list" class="assignment-delete-list">
-                <p class="empty-state">No hay registros para borrar.</p>
-              </div>
-
-              <div class="activity-actions">
-                <button class="danger-button" type="submit">Borrar seleccionados</button>
-              </div>
-            </form>
-          </aside>
-
-          <div id="assignment-panel-backdrop" class="panel-backdrop hidden"></div>
-          <aside
-            id="assignment-edit-panel"
-            class="side-panel hidden"
-            aria-labelledby="assignment-edit-title"
-          >
-            <div class="side-panel-header">
-              <div class="section-heading">
-                <p class="eyebrow">Asignacion</p>
-                <h2 id="assignment-edit-title">Editar semana</h2>
-                <p id="assignment-edit-summary"></p>
-              </div>
-              <button
-                id="close-assignment-panel-button"
-                class="secondary-button compact-button"
-                type="button"
-              >
-                Cerrar
-              </button>
-            </div>
-
-            <form id="assignment-edit-form" class="assignment-edit-form">
-              <input id="assignment-edit-instalacion-id" name="instalacion_id" type="hidden" />
-              <input id="assignment-edit-week" name="week" type="hidden" />
-
-              <div class="assignment-navigation" aria-label="Navegacion de asignaciones">
-                <button id="assignment-previous-installation-button" class="secondary-button compact-button" type="button">
-                  Instalacion anterior
-                </button>
-                <button id="assignment-next-installation-button" class="secondary-button compact-button" type="button">
-                  Instalacion siguiente
-                </button>
-                <button id="assignment-previous-week-button" class="secondary-button compact-button" type="button">
-                  Semana anterior
-                </button>
-                <button id="assignment-next-week-button" class="secondary-button compact-button" type="button">
-                  Semana siguiente
-                </button>
-                <button id="assignment-copy-next-week-button" class="secondary-button compact-button" type="button">
-                  Copiar a semana siguiente
-                </button>
-              </div>
-
-              <label>
-                Filtrar personal
-                <input
-                  id="assignment-personal-filter"
-                  type="search"
-                  autocomplete="off"
-                  placeholder="Buscar personal"
-                />
-              </label>
-
-              <div class="assignment-dual-list">
-                <label>
-                  Personal disponible
-                  <select
-                    id="assignment-available-select"
-                    multiple
-                    size="14"
-                    aria-label="Personal disponible"
-                  ></select>
-                </label>
-
-                <div class="assignment-move-actions">
-                  <button id="assign-selected-button" class="compact-button" type="button">
-                    Anadir
-                  </button>
-                  <button id="unassign-selected-button" class="compact-button" type="button">
-                    Quitar
-                  </button>
-                </div>
-
-                <label>
-                  Personal asignado
-                  <select
-                    id="assignment-selected-select"
-                    multiple
-                    size="14"
-                    aria-label="Personal asignado"
-                  ></select>
-                </label>
-              </div>
-
-              <p class="muted-text">Puedes seleccionar hasta 20 personas.</p>
-
-              <div class="activity-actions">
-                <button id="clear-assignment-button" class="danger-button panel-destructive-action" type="button">
-                  Vaciar semana
-                </button>
-                <button type="submit">Guardar asignacion</button>
               </div>
             </form>
           </aside>
@@ -10812,7 +10511,7 @@
     <script src="../shared/date-limits.js?v=20261202-1" defer></script>
     <script src="./list-scroll-keeper.js?v=20260930-1" defer></script>
     <script src="./suggest-keyboard.js?v=20261113-1" defer></script>
-    <script src="./concilia-integrated.js?v=20261130-2" defer></script>
+    <script src="./concilia-integrated.js?v=20261217-1" defer></script>
     <script src="./calendario-horas.js?v=20261202-1" defer></script>
     <script src="./facturacion.js?v=20261203-1" defer></script>
     <script src="./formacion.js?v=20261020-3" defer></script>
@@ -10820,7 +10519,7 @@
     <script src="./delitos-sexuales.js?v=20261118-7" defer></script>
     <script src="./word-a-pdf.js?v=20261117-1" defer></script>
     <script src="./rd723-anexo.js?v=20261118-3" defer></script>
-    <script src="./app.js?v=20261203-1" defer></script>
+    <script src="./app.js?v=20261217-1" defer></script>
     <script src="./programacion-carga.js?v=20261114-1" defer></script>
     <script src="./pasar-registros.js?v=20261125-9" defer></script>
   </body>

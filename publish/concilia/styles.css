@@ -2625,43 +2625,6 @@ code {
     position: relative;
   }
 
-  .mobile-attendance-item .mobile-attendance-row {
-    padding-left: 56px;
-  }
-
-  .mobile-attendance-info-button {
-    position: absolute;
-    top: 6px;
-    left: 6px;
-    width: 42px;
-    height: 42px;
-    padding: 0;
-    border: 1px solid var(--line);
-    border-radius: 8px;
-    background: #f7f9fc;
-    color: var(--accent);
-    font-size: 1.1rem;
-    box-shadow: none;
-  }
-
-  .mobile-attendance-detail {
-    display: grid;
-    gap: 4px;
-    margin-top: 4px;
-    padding: 10px 12px;
-    border: 1px solid var(--line);
-    border-radius: 8px;
-    background: #f7f9fc;
-    font-size: 0.88rem;
-  }
-
-  .mobile-attendance-detail-label {
-    color: var(--muted);
-    font-size: 0.72rem;
-    font-weight: 700;
-    text-transform: uppercase;
-  }
-
   .mobile-attendance-row.present {
     border-color: #34a853;
     background: #dff5e6;
@@ -2871,3 +2834,29 @@ code {
 
 /* Los hijos del panel flex no deben encogerse: la tabla del informe desaparecía al crecer el desglose */
 .summary-panel > * { flex-shrink: 0; }
+
+.student-authorization { font-weight: 600; }
+.student-authorization-yes { color: #047857; }
+.student-authorization-no { color: #b91c1c; }
+.student-authorization-none { color: #94a3b8; font-weight: 400; }
+.attendance-check-empty { color: #cbd5e1; text-align: center; }
+.attendance-day-head { white-space: nowrap; font-size: 0.78rem; text-align: center; }
+.attendance-day-tabs { overflow-x: auto; flex-wrap: nowrap; }
+.attendance-day-tabs button { flex: 0 0 auto; white-space: nowrap; }
+
+.attendance-auth-chips { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
+.attendance-auth-chip { border-radius: 4px; padding: 1px 6px; font-size: 0.72rem; font-weight: 600; }
+.attendance-auth-green { background: #d1fae5; color: #065f46; }
+.attendance-auth-red { background: #fee2e2; color: #991b1b; }
+.attendance-auth-grey { background: #f1f5f9; color: #475569; }
+.attendance-auth-blue { background: #e0f2fe; color: #075985; }
+.attendance-auth-amber { background: #fef3c7; color: #92400e; }
+
+/* Movil: las tres columnas de autorizacion se sustituyen por avisos bajo el nombre */
+.student-name-cell .attendance-auth-chips { display: none; }
+@media (max-width: 780px) {
+  #students-table-head th:nth-last-child(-n + 4):not(:last-child),
+  #students-table-body td:nth-last-child(-n + 4):not(:last-child) { display: none; }
+  .student-name-cell .attendance-auth-chips { display: flex; }
+  .attendance-table .attendance-check-cell { min-width: 44px; }
+}

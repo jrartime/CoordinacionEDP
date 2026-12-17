@@ -1,6 +1,6 @@
 # Contexto previo — sesión de trabajo
 
-Resumen de los cambios completados, decisiones clave y estado actual del proyecto **CoordinacionEDP**. Proyecto Supabase de producción: `epbtoarkinvgcaewbtvs` (**NO** el viejo `qjqhnjgznrtsgfowkzvw`).
+Resumen de los cambios completados, decisiones clave y estado actual del proyecto **CoordinacionEDP**. Proyecto Supabase de producción: Portal Laboral `qjqhnjgznrtsgfowkzvw`, esquema `coordinacion` (el antiguo `epbtoarkinvgcaewbtvs` está congelado, no se usa, desde 2026-12-15).
 
 ---
 

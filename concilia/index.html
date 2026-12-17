@@ -4,7 +4,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Concilia EDP</title>
-    <link rel="stylesheet" href="./styles.css?v=20261118-1" />
+    <link rel="stylesheet" href="./styles.css?v=20261217-1" />
   </head>
   <body>
     <main class="app-shell">
@@ -485,6 +485,9 @@
                     <button id="lectivo-student-back-button" type="button" class="secondary-button">
                       Cancelar
                     </button>
+                    <button id="lectivo-student-delete-button" type="button" class="danger-button hidden">
+                      Eliminar
+                    </button>
                     <button type="submit" form="lectivo-student-form">Guardar alumno</button>
                   </div>
                 </div>
@@ -715,6 +718,7 @@
                     <th>09</th>
                     <th>10</th>
                     <th>11</th>
+                    <th>Navidad</th>
                     <th>Total</th>
                   </tr>
                 </thead>
@@ -880,7 +884,46 @@
                 </label>
               </div>
 
+              <div class="side-field-row cols-3">
+                <label>
+                  Fecha final
+                  <input id="student-fecha-final" name="fecha_final" type="date" />
+                </label>
+
+                <label>
+                  Autoriza: irse solo/a a casa
+                  <select id="student-autoriza-solo" name="autoriza_se_va_solo">
+                    <option value="">Sin formulario / no indicado</option>
+                    <option value="true">Sí</option>
+                    <option value="false">No</option>
+                  </select>
+                </label>
+
+                <label>
+                  Autoriza: salidas al exterior
+                  <select id="student-autoriza-salidas" name="autoriza_salidas_centro">
+                    <option value="">Sin formulario / no indicado</option>
+                    <option value="true">Sí</option>
+                    <option value="false">No</option>
+                  </select>
+                </label>
+              </div>
+
+              <div class="side-field-row cols-3">
+                <label>
+                  Autoriza: fotos y vídeos
+                  <select id="student-autoriza-imagenes" name="autoriza_imagenes">
+                    <option value="">Sin formulario / no indicado</option>
+                    <option value="true">Sí</option>
+                    <option value="false">No</option>
+                  </select>
+                </label>
+              </div>
+
               <div class="activity-actions">
+                <button id="delete-student-form-button" class="danger-button hidden" type="button">
+                  Eliminar
+                </button>
                 <button id="clear-student-form-button" class="secondary-button" type="button">
                   Limpiar
                 </button>
@@ -1034,21 +1077,6 @@
 
             <div id="attendance-mobile-attendance-view" class="attendance-mobile-attendance-view">
               <div class="attendance-day-tabs" aria-label="Dia de asistencia">
-                <button class="active" type="button" data-attendance-day="asistencia_lunes">
-                  Lunes
-                </button>
-                <button type="button" data-attendance-day="asistencia_martes">
-                  Martes
-                </button>
-                <button type="button" data-attendance-day="asistencia_miercoles">
-                  Miércoles
-                </button>
-                <button type="button" data-attendance-day="asistencia_jueves">
-                  Jueves
-                </button>
-                <button type="button" data-attendance-day="asistencia_viernes">
-                  Viernes
-                </button>
               </div>
 
               <div class="attendance-presence-filters" aria-label="Filtro rapido">
@@ -1097,11 +1125,6 @@
             <table class="attendance-table">
               <thead>
                 <tr>
-                  <th>L</th>
-                  <th>M</th>
-                  <th>X</th>
-                  <th>J</th>
-                  <th>V</th>
                   <th>
                     <button class="sort-button" type="button" data-attendance-sort-field="alumnado">
                       Alumnado
@@ -1331,11 +1354,6 @@
                   <tr>
                     <th>Centro</th>
                     <th>Semana</th>
-                    <th>L</th>
-                    <th>M</th>
-                    <th>X</th>
-                    <th>J</th>
-                    <th>V</th>
                     <th>Alumnos</th>
                   </tr>
                 </thead>
@@ -1437,6 +1455,6 @@
     <script src="../shared/supabase-client.js"></script>
     <script src="../shared/auth.js"></script>
     <script src="../shared/date-limits.js?v=20261202-1"></script>
-    <script src="./app.js?v=20261118-1"></script>
+    <script src="./app.js?v=20261217-1"></script>
   </body>
 </html>
