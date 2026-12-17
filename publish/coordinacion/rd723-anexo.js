@@ -128,6 +128,9 @@
 
   // Contrato de duración determinada (o con fecha de baja, si no es fijo discontinuo).
   function esTemporal(historial) {
+    // Claves 1xx, 2xx y 3xx: contratos indefinidos (tiempo completo, parcial, fijo discontinuo).
+    // Una fecha de baja en ellos es la salida de la persona, no una duración pactada.
+    if (/^[123]\d\d$/.test(String(historial.contrato_laboral_clave || "").trim())) return false;
     return (
       /determinada|temporal/.test(normalizar(historial.contrato_laboral_duracion)) ||
       (!esFijoDiscontinuo(historial) && Boolean(historial.fecha_baja))
