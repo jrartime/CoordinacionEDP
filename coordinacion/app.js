@@ -31857,14 +31857,7 @@ function renderHistorialTable(rows) {
         row.activo ? "Sí" : "",
       ];
       const dataCells = cells
-        .map((value, cellIndex) =>
-          cellIndex === 6
-            ? // «Enviado»: el valor y, al lado, el icono que abre el WhatsApp de la persona.
-              `<td class="historial-enviado-cell">${escapeHtml(String(value ?? ""))}<button type="button" class="compact-button historial-whatsapp-button" data-historial-whatsapp="${escapeHtml(
-                row.id
-              )}" title="Abrir WhatsApp de esta persona" aria-label="Abrir WhatsApp de esta persona">&#128172;</button></td>`
-            : `<td>${escapeHtml(String(value ?? ""))}</td>`
-        )
+        .map((value) => `<td>${escapeHtml(String(value ?? ""))}</td>`)
         .join("");
       const selectionCell = historialBulkSelectionMode
         ? `<td class="records-row-select"><input type="checkbox" data-historial-bulk-select="${escapeHtml(row.id)}" aria-label="Seleccionar periodo ${escapeHtml(row.id)}" ${selectedHistorialBulkIds.has(String(row.id)) ? "checked" : ""} /></td>`
@@ -32242,6 +32235,21 @@ function renderHistorialDetailForm(row) {
       </fieldset>
     `;
   }).join("");
+
+  // Solo en edición: junto a «Enviado», el WhatsApp de la persona del periodo.
+  if (historialDetailMode === "edit") {
+    const enviadoLabel = historialDetailFields.querySelector('[name="enviado"]')?.closest("label");
+    if (enviadoLabel) {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "compact-button historial-whatsapp-button";
+      button.dataset.historialDetailWhatsapp = "1";
+      button.title = "Abrir WhatsApp de esta persona";
+      button.setAttribute("aria-label", "Abrir WhatsApp de esta persona");
+      button.innerHTML = "&#128172;";
+      enviadoLabel.insertAdjacentElement("afterend", button);
+    }
+  }
 }
 
 async function openGestionPersonalDetail(personalIdOverride = "") {
@@ -39550,11 +39558,6 @@ async function init() {
       renderHistorialTable(historialRows);
       return;
     }
-    const whatsappButton = event.target.closest("[data-historial-whatsapp]");
-    if (whatsappButton) {
-      void openHistorialWhatsapp(whatsappButton.dataset.historialWhatsapp);
-      return;
-    }
     const editButton = event.target.closest("[data-historial-edit]");
     if (editButton) {
       void openHistorialDetail(editButton.dataset.historialEdit);
@@ -39563,6 +39566,11 @@ async function init() {
     const rowEl = event.target.closest("[data-historial-id]");
     if (rowEl) {
       void openHistorialDetail(rowEl.dataset.historialId);
+    }
+  });
+  historialDetailFields?.addEventListener("click", (event) => {
+    if (event.target.closest("[data-historial-detail-whatsapp]") && historialDetailSnapshot?.id != null) {
+      void openHistorialWhatsapp(historialDetailSnapshot.id);
     }
   });
   historialDetailForm?.addEventListener("submit", (event) => {

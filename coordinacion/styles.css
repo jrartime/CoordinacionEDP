@@ -3916,14 +3916,23 @@ button.tag-chip.warm-button:hover {
 }
 
 .historial-whatsapp-button {
-  margin-left: 6px;
-  width: 24px;
-  min-width: 24px;
-  min-height: 24px;
-  padding: 0;
+  width: auto;
+  min-width: 0;
+  margin-left: 8px;
+  padding: 2px 8px;
   font-size: 0.8rem;
-  line-height: 1;
-  vertical-align: middle;
+  line-height: 1.3;
+}
+
+/* En el formulario del periodo cabe justo a la derecha de «Enviado»: los 15/300 que sobran
+   en esa fila, así que va solo con el icono. */
+.detail-form-section-grid-spans > .historial-whatsapp-button {
+  grid-column: span 15;
+  align-self: end;
+  width: 100%;
+  margin: 0;
+  padding: 5px 0;
+  text-align: center;
 }
 
 .historial-activities-row > td {
