@@ -3910,6 +3910,22 @@ button.tag-chip.warm-button:hover {
   line-height: 1;
 }
 
+/* Filas alternas del listado de Historial laboral. */
+#historial-table tbody tr.historial-row-alt:not(.record-row-bulk-selected) td {
+  background: #f1f5f9;
+}
+
+.historial-whatsapp-button {
+  margin-left: 6px;
+  width: 24px;
+  min-width: 24px;
+  min-height: 24px;
+  padding: 0;
+  font-size: 0.8rem;
+  line-height: 1;
+  vertical-align: middle;
+}
+
 .historial-activities-row > td {
   padding: 10px 16px;
   background: #f8fafc;

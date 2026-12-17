@@ -31841,7 +31841,7 @@ function renderHistorialTable(rows) {
 
   const totalColumnCount = 14 + extraColumnCount;
   historialTableBody.innerHTML = sortedRows
-    .map((row) => {
+    .map((row, rowIndex) => {
       const cells = [
         row.personal || (row.personal_id != null ? `ID ${row.personal_id}` : ""),
         row.tipo_contratacion || "",
@@ -31857,7 +31857,14 @@ function renderHistorialTable(rows) {
         row.activo ? "Sí" : "",
       ];
       const dataCells = cells
-        .map((value) => `<td>${escapeHtml(String(value ?? ""))}</td>`)
+        .map((value, cellIndex) =>
+          cellIndex === 6
+            ? // «Enviado»: el valor y, al lado, el icono que abre el WhatsApp de la persona.
+              `<td class="historial-enviado-cell">${escapeHtml(String(value ?? ""))}<button type="button" class="compact-button historial-whatsapp-button" data-historial-whatsapp="${escapeHtml(
+                row.id
+              )}" title="Abrir WhatsApp de esta persona" aria-label="Abrir WhatsApp de esta persona">&#128172;</button></td>`
+            : `<td>${escapeHtml(String(value ?? ""))}</td>`
+        )
         .join("");
       const selectionCell = historialBulkSelectionMode
         ? `<td class="records-row-select"><input type="checkbox" data-historial-bulk-select="${escapeHtml(row.id)}" aria-label="Seleccionar periodo ${escapeHtml(row.id)}" ${selectedHistorialBulkIds.has(String(row.id)) ? "checked" : ""} /></td>`
@@ -31871,7 +31878,13 @@ function renderHistorialTable(rows) {
       )}" aria-expanded="${isExpanded}" title="${
         isExpanded ? "Plegar actividades" : "Desplegar actividades"
       }">${isExpanded ? "&#9652;" : "&#9662;"}</button></td>`;
-      const selectedClass = selectedHistorialBulkIds.has(String(row.id)) ? "record-row-bulk-selected" : "";
+      // Filas alternas con otro fondo, para seguir los campos de cada registro.
+      const selectedClass = [
+        rowIndex % 2 === 1 ? "historial-row-alt" : "",
+        selectedHistorialBulkIds.has(String(row.id)) ? "record-row-bulk-selected" : "",
+      ]
+        .filter(Boolean)
+        .join(" ");
       const detailRow = isExpanded
         ? `<tr class="historial-activities-row"><td colspan="${totalColumnCount}">${renderHistorialActivitiesPanel(
             row.id
@@ -33035,6 +33048,15 @@ async function loadPersonalWhatsappTemplates(selectedId = null) {
     personalWhatsappTemplates = [];
     showPublicToastMessage(`No se pudieron cargar los mensajes prediseñados: ${error?.message || error}`);
   }
+  if (selectedId === null && personalWhatsappPreferredTitle) {
+    const normalize = (text) =>
+      String(text ?? "").normalize("NFD").replace(/[̀-ͯ]/g, "").trim().toLowerCase();
+    const preferred = personalWhatsappTemplates.find(
+      (item) => normalize(item.titulo) === normalize(personalWhatsappPreferredTitle)
+    );
+    if (preferred) selectedId = preferred.id;
+  }
+  personalWhatsappPreferredTitle = null;
   renderPersonalWhatsappTemplates(selectedId);
 }
 
@@ -33053,9 +33075,41 @@ function openPersonalWhatsappTemplateForm(template) {
   personalWhatsappTemplateForm.elements.titulo.focus();
 }
 
-function openPersonalWhatsappPanel() {
-  const row = currentPersonalRows.find((item) => String(item.id) === String(currentSelectedPersonalId));
+// Título del mensaje prediseñado que se deja elegido al abrir el panel (lo usa Historial laboral).
+let personalWhatsappPreferredTitle = null;
+
+const HISTORIAL_WHATSAPP_TITLE_BY_TYPE = {
+  variacion: "Variación",
+  llamamiento: "Llamamiento",
+  nueva_contratacion: "Nueva contratación",
+};
+
+// WhatsApp de la persona de un periodo del historial. El mensaje que queda elegido sale del
+// tipo de contratación del periodo (variación, llamamiento o nueva contratación).
+async function openHistorialWhatsapp(historialId) {
+  const historialRow = historialRows.find((item) => String(item.id) === String(historialId));
+  if (!historialRow || historialRow.personal_id == null) return;
+  try {
+    const supabase = await getSupabaseClient();
+    const { data: person, error } = await supabase
+      .from("personal")
+      .select("id, personal, nombre, apellido, genero, movil, telefono")
+      .eq("id", historialRow.personal_id)
+      .maybeSingle();
+    if (error) throw error;
+    if (!person) throw new Error("No se encontró la ficha de la persona.");
+    const type = getHistorialReportExpectedDocumentType(historialRow);
+    openPersonalWhatsappPanel(person, HISTORIAL_WHATSAPP_TITLE_BY_TYPE[type] || null);
+  } catch (error) {
+    showPublicToastMessage(`No se pudo abrir el WhatsApp: ${error?.message || error}`);
+  }
+}
+
+function openPersonalWhatsappPanel(personRow = null, preferredTitle = null) {
+  const row =
+    personRow || currentPersonalRows.find((item) => String(item.id) === String(currentSelectedPersonalId));
   if (!row || !personalWhatsappDialog) return;
+  personalWhatsappPreferredTitle = preferredTitle;
   personalWhatsappPerson = row;
   const phone = normalizeWhatsappPhone(row.movil, row.telefono);
   if (personalWhatsappTitle) personalWhatsappTitle.textContent = `WhatsApp a ${getPersonalDisplayName(row)}`;
@@ -33227,7 +33281,7 @@ async function deletePersonalWhatsappTemplate() {
   }
 }
 
-personalWhatsappButton?.addEventListener("click", openPersonalWhatsappPanel);
+personalWhatsappButton?.addEventListener("click", () => openPersonalWhatsappPanel());
 document.querySelector("#personal-whatsapp-close")?.addEventListener("click", () => personalWhatsappDialog?.close());
 document.querySelector("#personal-whatsapp-send")?.addEventListener("click", () => {
   sendPersonalWhatsapp(personalWhatsappText?.value);
@@ -39494,6 +39548,11 @@ async function init() {
       }
       syncHistorialBulkSelectionUi();
       renderHistorialTable(historialRows);
+      return;
+    }
+    const whatsappButton = event.target.closest("[data-historial-whatsapp]");
+    if (whatsappButton) {
+      void openHistorialWhatsapp(whatsappButton.dataset.historialWhatsapp);
       return;
     }
     const editButton = event.target.closest("[data-historial-edit]");
