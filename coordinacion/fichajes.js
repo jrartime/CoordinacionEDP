@@ -36,10 +36,10 @@
   }
 
   function show(view) {
-    ["login-view", "choose-view", "day-view"].forEach((id) => {
+    ["login-view", "choose-view", "day-view", "month-view"].forEach((id) => {
       $(id).hidden = id !== view;
     });
-    $("back-button").hidden = view !== "day-view";
+    $("back-button").hidden = view !== "day-view" && view !== "month-view";
     $("logout-button").hidden = view === "login-view";
     $("add-button").hidden = view === "login-view";
   }
@@ -390,7 +390,233 @@
   // Al cerrar tras «añadir otro», la pantalla de debajo se pone al día.
   function refreshView() {
     if (!$("day-view").hidden) loadDay(currentDay);
+    else if (!$("month-view").hidden) loadMonth(currentMonth);
     else if (!$("choose-view").hidden) openChoose();
+  }
+
+  // ---- Mi mes ---------------------------------------------------------------
+
+  const TYPE_COLORS = {
+    Normal: "#dcfce7",
+    Vacaciones: "#dbeafe",
+    Festivo: "#fee2e2",
+    Otro: "#f3e8ff",
+    "Sin tipo": "#f3f4f6",
+  };
+  let currentMonth = todayIso().slice(0, 7);
+  let monthData = null;
+  let monthToken = 0;
+  let userLabel = "";
+
+  const monthTitle = (month) =>
+    new Intl.DateTimeFormat("es-ES", { month: "long", year: "numeric", timeZone: "UTC" })
+      .format(toDate(`${month}-01`))
+      .replace(/^./, (letter) => letter.toUpperCase());
+
+  const addMonths = (month, count) => {
+    const date = toDate(`${month}-01`);
+    date.setUTCMonth(date.getUTCMonth() + count);
+    return date.toISOString().slice(0, 7);
+  };
+
+  function minutesOf(row) {
+    if (!row.hora_inicio || !row.hora_fin) return 0;
+    const toMinutes = (value) => Number(value.slice(0, 2)) * 60 + Number(value.slice(3, 5));
+    // Un turno que cruza la medianoche termina al día siguiente.
+    return (toMinutes(row.hora_fin) - toMinutes(row.hora_inicio) + 1440) % 1440;
+  }
+
+  const formatHours = (minutes) =>
+    `${Math.floor(minutes / 60)} h${minutes % 60 ? ` ${String(minutes % 60).padStart(2, "0")}` : ""}`;
+
+  // Mientras conviven los dos sistemas, el mismo turno puede venir importado y fichado.
+  function monthRows(rows) {
+    const own = new Set(
+      rows.filter((row) => row.origen === "fichaje").map((row) => `${row.fecha} ${row.hora_inicio}`),
+    );
+    return rows.filter(
+      (row) => row.origen === "fichaje" || !own.has(`${row.fecha} ${row.hora_inicio}`),
+    );
+  }
+
+  // Las previsiones se listan, pero no suman.
+  function summarize(rows) {
+    const done = rows.filter((row) => row.estado !== "prevision");
+    const days = new Map();
+    const types = new Map();
+    done.forEach((row) => {
+      const type = row.tipo_jornada || "Sin tipo";
+      const minutes = minutesOf(row);
+      const day = days.get(row.fecha) ?? { minutes: 0, types: new Set() };
+      day.minutes += minutes;
+      day.types.add(type);
+      days.set(row.fecha, day);
+      const total = types.get(type) ?? { minutes: 0, days: new Set() };
+      total.minutes += minutes;
+      total.days.add(row.fecha);
+      types.set(type, total);
+    });
+    return {
+      days,
+      types,
+      minutes: done.reduce((sum, row) => sum + minutesOf(row), 0),
+      forecasts: rows.length - done.length,
+    };
+  }
+
+  const plural = (count, one, many) => `${count} ${count === 1 ? one : many}`;
+
+  function renderMonth() {
+    const rows = monthRows(monthData.filas);
+    const summary = summarize(rows);
+    const box = $("month-summary");
+    const list = $("month-list");
+
+    const totals = textElement("div", "totals", "");
+    [
+      [String(summary.days.size), "días"],
+      [formatHours(summary.minutes), "horas"],
+    ].forEach(([value, label]) => {
+      const total = textElement("div", "total", "");
+      total.append(textElement("strong", "", value), textElement("span", "", label));
+      totals.append(total);
+    });
+    box.replaceChildren(totals);
+    summary.types.forEach((total, type) => {
+      const line = textElement("p", "", "");
+      line.append(
+        textElement("span", "", type),
+        textElement("span", "", `${plural(total.days.size, "día", "días")} · ${formatHours(total.minutes)}`),
+      );
+      box.append(line);
+    });
+    if (summary.forecasts) {
+      box.append(textElement("p", "hint",
+        `${plural(summary.forecasts, "previsión", "previsiones")} sin confirmar: no suman.`));
+    }
+
+    $("calendar-button").hidden = !rows.length;
+    list.replaceChildren();
+    if (!rows.length) {
+      list.append(textElement("li", "hint", "No hay fichajes este mes."));
+      return;
+    }
+    rows.forEach((row) => {
+      const forecast = row.estado === "prevision";
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = forecast ? "forecast" : "done";
+      let badge = forecast ? "Previsión" : row.tipo_jornada || "Sin tipo";
+      if (row.editado) badge += " · editado";
+      const top = textElement("span", "shift-top", "");
+      top.append(
+        textElement("span", "shift-hours", `${hhmm(row.hora_inicio)} – ${hhmm(row.hora_fin)}`),
+        textElement("span", "badge", badge),
+      );
+      button.append(
+        textElement("span", "shift-place", dayTitle(row.fecha)),
+        top,
+        textElement("span", "shift-place", [row.puesto, row.centro].filter(Boolean).join(" · ")),
+      );
+      button.addEventListener("click", () => loadDay(row.fecha));
+      const item = document.createElement("li");
+      item.append(button);
+      list.append(item);
+    });
+  }
+
+  async function loadMonth(month) {
+    currentMonth = month;
+    const token = ++monthToken;
+    show("month-view");
+    $("month-title").textContent = monthTitle(month);
+    $("month-summary").replaceChildren();
+    $("month-list").replaceChildren();
+    $("calendar-button").hidden = true;
+    setStatus("Cargando…");
+    try {
+      const data = await rpc("fichaje_mi_mes", { p_mes: `${month}-01` });
+      if (token !== monthToken) return;
+      monthData = data;
+      setStatus();
+      renderMonth();
+    } catch (error) {
+      if (token === monthToken) setStatus(error.message, true);
+    }
+  }
+
+  function drawCalendar() {
+    const summary = summarize(monthRows(monthData.filas));
+    const first = toDate(`${currentMonth}-01`);
+    const offset = (first.getUTCDay() + 6) % 7; // semana de lunes a domingo
+    const length = Number(addDays(`${addMonths(currentMonth, 1)}-01`, -1).slice(8));
+    const weeks = Math.ceil((offset + length) / 7);
+    const cell = 150;
+    const margin = 30;
+    const top = 170;
+    const canvas = document.createElement("canvas");
+    canvas.width = cell * 7 + margin * 2;
+    canvas.height = top + weeks * cell + 110;
+    const context = canvas.getContext("2d");
+    const write = (text, x, y, size, { bold = false, color = "#101828", align = "left" } = {}) => {
+      context.font = `${bold ? "700 " : ""}${size}px system-ui, sans-serif`;
+      context.fillStyle = color;
+      context.textAlign = align;
+      context.fillText(text, x, y);
+    };
+
+    context.fillStyle = "#ffffff";
+    context.fillRect(0, 0, canvas.width, canvas.height);
+    write(monthTitle(currentMonth), margin, 60, 40, { bold: true });
+    write(userLabel, margin, 100, 24, { color: "#4a5565" });
+    ["Lun", "Mar", "Mié", "Jue", "Vie", "Sáb", "Dom"].forEach((name, index) => {
+      write(name, margin + index * cell + cell / 2, top - 14, 22, { align: "center", color: "#6a7282" });
+    });
+
+    for (let number = 1; number <= length; number += 1) {
+      const position = offset + number - 1;
+      const x = margin + (position % 7) * cell;
+      const y = top + Math.floor(position / 7) * cell;
+      const day = summary.days.get(`${currentMonth}-${String(number).padStart(2, "0")}`);
+      const types = day ? [...day.types] : [];
+      if (day) {
+        context.fillStyle = TYPE_COLORS[types[0]] ?? TYPE_COLORS["Sin tipo"];
+        context.fillRect(x, y, cell, cell);
+      }
+      context.strokeStyle = "#d1d5dc";
+      context.strokeRect(x, y, cell, cell);
+      write(String(number), x + 10, y + 30, 22, { color: "#4a5565" });
+      if (day) {
+        write(formatHours(day.minutes), x + cell / 2, y + 88, 32, { bold: true, align: "center" });
+        const label = types.length > 1 ? "Varios" : types[0] === "Normal" ? "" : types[0];
+        if (label) write(label, x + cell / 2, y + 126, 20, { align: "center", color: "#4a5565" });
+      }
+    }
+
+    const foot = top + weeks * cell;
+    write(
+      `${plural(summary.days.size, "día", "días")} · ${formatHours(summary.minutes)}`,
+      margin, foot + 46, 30, { bold: true },
+    );
+    write(
+      [...summary.types]
+        .map(([type, total]) => `${type}: ${formatHours(total.minutes)}`)
+        .join("   "),
+      margin, foot + 84, 22, { color: "#4a5565" },
+    );
+    return canvas;
+  }
+
+  function openCalendar() {
+    $("calendar-image").src = drawCalendar().toDataURL("image/png");
+    $("calendar").showModal();
+  }
+
+  function downloadCalendar() {
+    const link = document.createElement("a");
+    link.href = $("calendar-image").src;
+    link.download = `fichajes-${currentMonth}.png`;
+    link.click();
   }
 
   // ---- Arranque y sesión ----------------------------------------------------
@@ -407,6 +633,7 @@
       return;
     }
     window.SupabaseApp.setSession(data.session);
+    userLabel = data.session.user?.email ?? "";
     $("login-password").value = "";
     await openChoose();
   }
@@ -429,6 +656,11 @@
     $("delete-button").addEventListener("click", remove);
     $("close-button").addEventListener("click", () => $("sheet").close());
     $("choose-manual").addEventListener("click", openManual);
+    $("choose-month").addEventListener("click", () => loadMonth(todayIso().slice(0, 7)));
+    $("prev-month").addEventListener("click", () => loadMonth(addMonths(currentMonth, -1)));
+    $("next-month").addEventListener("click", () => loadMonth(addMonths(currentMonth, 1)));
+    $("calendar-button").addEventListener("click", openCalendar);
+    $("calendar-download").addEventListener("click", downloadCalendar);
     $("add-button").addEventListener("click", openManual);
     $("manual-form").addEventListener("submit", createManual);
     $("manual-date").addEventListener("change", loadOptions);
@@ -446,6 +678,7 @@
       supabase = await window.SupabaseApp.getClient();
       const session = await window.SupabaseApp.ensureSession({ silent: true });
       if (session) {
+        userLabel = session.user?.email ?? "";
         await openChoose();
       } else {
         setStatus();

@@ -110,3 +110,12 @@ dialog h2 { margin: 0; font-size: 1.1rem; }
 }
 .status.ok { color: #008138; }
 main { padding-bottom: 96px; }
+
+.wide { width: 100%; margin-bottom: 14px; }
+.summary { display: grid; gap: 8px; margin-bottom: 14px; }
+.totals { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.total { display: grid; justify-items: center; padding: 12px; border: 1px solid #e5e7eb; border-radius: 10px; background: #fff; }
+.total strong { font-size: 1.4rem; }
+.total span { font-size: 0.8rem; color: #6a7282; }
+.summary p { display: flex; justify-content: space-between; margin: 0; font-size: 0.9rem; color: #4a5565; }
+#calendar-image { display: block; width: 100%; height: auto; border: 1px solid #e5e7eb; border-radius: 8px; }
