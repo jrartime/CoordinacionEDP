@@ -32,7 +32,7 @@
     <link rel="preconnect" href="https://esm.sh" />
     <link rel="preconnect" href="https://qjqhnjgznrtsgfowkzvw.supabase.co" />
     <link rel="stylesheet" href="./concilia-integrated.css?v=20261217-1" />
-    <link rel="stylesheet" href="./styles.css?v=20261202-9" />
+    <link rel="stylesheet" href="./styles.css?v=20261218-6" />
   </head>
   <body>
     <script>
@@ -4421,6 +4421,10 @@
                   <div class="results-toolbar section-summary-toolbar control-results-toolbar">
                     <div class="results-summary control-results-summary">
                       <article class="summary-chip">
+                        <span class="summary-label">Personal</span>
+                        <strong id="control-people-count">0</strong>
+                      </article>
+                      <article class="summary-chip">
                         <span class="summary-label">Registros encontrados</span>
                         <strong id="control-total-count">0</strong>
                       </article>
@@ -4569,6 +4573,26 @@
                         class="filter-reset-button"
                         data-reset-filter="puesto"
                         aria-label="Restablecer puesto"
+                        title="Restablecer"
+                      >
+                        x
+                      </button>
+                    </div>
+                  </label>
+
+                  <label class="filter-field">
+                    Origen
+                    <div class="filter-control-row">
+                      <select id="control-origen" name="origen">
+                        <option value="">Todos</option>
+                        <option value="fichaje">Fichajes</option>
+                        <option value="importado">Importados</option>
+                      </select>
+                      <button
+                        type="button"
+                        class="filter-reset-button"
+                        data-reset-filter="origen"
+                        aria-label="Restablecer origen"
                         title="Restablecer"
                       >
                         x
@@ -4775,17 +4799,6 @@
                 </div>
 
                 <div id="control-person-view" class="control-person-view hidden">
-                  <div class="control-person-kpis">
-                    <article class="control-person-kpi-card">
-                      <span class="control-person-kpi-label">Personal</span>
-                      <strong id="control-person-kpi-people">0</strong>
-                    </article>
-                    <article class="control-person-kpi-card">
-                      <span class="control-person-kpi-label">Fichajes</span>
-                      <strong id="control-person-kpi-records">0</strong>
-                    </article>
-                  </div>
-
                   <div class="control-person-layout">
                     <div class="control-person-list-panel">
                       <input
@@ -10509,6 +10522,25 @@
       </main>
     </div>
 
+    <dialog id="control-fichaje-dialog" class="control-fichaje-dialog">
+      <form id="control-fichaje-form">
+        <h3 id="control-fichaje-title"></h3>
+        <label>Entrada <input id="control-fichaje-start" type="time" required /></label>
+        <label>Salida <input id="control-fichaje-end" type="time" required /></label>
+        <label>Tipo de jornada
+          <select id="control-fichaje-type"><option>Normal</option><option>Vacaciones</option><option>Festivo</option><option>Otro</option></select>
+        </label>
+        <label>Comentario <textarea id="control-fichaje-comment" rows="2"></textarea></label>
+        <label>Motivo del cambio <textarea id="control-fichaje-reason" rows="2"></textarea></label>
+        <p id="control-fichaje-status" class="control-fichaje-status" role="alert"></p>
+        <div class="control-fichaje-actions">
+          <button type="submit">Guardar</button>
+          <button id="control-fichaje-delete" type="button" class="danger-button">Borrar fichaje</button>
+          <button id="control-fichaje-close" type="button" class="secondary-button">Cerrar</button>
+        </div>
+      </form>
+    </dialog>
+
     <script src="./config.js" defer></script>
     <script src="../shared/supabase-client.js" defer></script>
     <script src="../shared/auth.js" defer></script>
@@ -10523,7 +10555,7 @@
     <script src="./delitos-sexuales.js?v=20261118-7" defer></script>
     <script src="./word-a-pdf.js?v=20261117-1" defer></script>
     <script src="./rd723-anexo.js?v=20261118-3" defer></script>
-    <script src="./app.js?v=20261218-3" defer></script>
+    <script src="./app.js?v=20261218-7" defer></script>
     <script src="./programacion-carga.js?v=20261114-1" defer></script>
     <script src="./pasar-registros.js?v=20261125-9" defer></script>
   </body>

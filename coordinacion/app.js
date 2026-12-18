@@ -1461,6 +1461,8 @@ const controlPersonalInput = document.querySelector("#control-personal");
 const controlPersonalSuggestions = document.querySelector("#control-personal-suggestions");
 const controlCentroInput = document.querySelector("#control-centro");
 const controlPuestoInput = document.querySelector("#control-puesto");
+const controlOriginInput = document.querySelector("#control-origen");
+const controlPeopleCount = document.querySelector("#control-people-count");
 const controlRecordsTable = document.querySelector("#control-records-table");
 const controlClearFiltersButton = document.querySelector("#control-clear-filters-button");
 const controlTotalsButton = document.querySelector("#control-totals-button");
@@ -1520,8 +1522,6 @@ const controlViewToggleTableButton = document.querySelector("#control-view-table
 const controlViewTogglePersonButton = document.querySelector("#control-view-person-button");
 const controlTableViewContainer = document.querySelector("#control-table-view");
 const controlPersonViewContainer = document.querySelector("#control-person-view");
-const controlPersonKpiPeople = document.querySelector("#control-person-kpi-people");
-const controlPersonKpiRecords = document.querySelector("#control-person-kpi-records");
 const controlPersonSearchInput = document.querySelector("#control-person-search");
 const controlPersonListContainer = document.querySelector("#control-person-list");
 const controlPersonDetailPanel = document.querySelector("#control-person-detail-panel");
@@ -3864,6 +3864,10 @@ function buildControlTotalsFilterSummary(filters) {
     parts.push(`Puesto: ${filters.puesto}`);
   }
 
+  if (filters.origen) {
+    parts.push(`Origen: ${filters.origen === "fichaje" ? "Fichajes" : "Importados"}`);
+  }
+
   return parts.join(" · ");
 }
 
@@ -4247,15 +4251,6 @@ function buildControlPersonGroups(rows) {
   );
 }
 
-function renderControlPersonKpis(rows, groups) {
-  if (!controlPersonKpiPeople) {
-    return;
-  }
-
-  controlPersonKpiPeople.textContent = String(groups.length);
-  controlPersonKpiRecords.textContent = String(rows.length);
-}
-
 function renderControlPersonList() {
   if (!controlPersonListContainer) {
     return;
@@ -4385,7 +4380,6 @@ async function loadControlPersonView() {
       selectedControlPersonKey = controlPersonGroups[0]?.key ?? "";
     }
 
-    renderControlPersonKpis(rows, controlPersonGroups);
     renderControlPersonList();
     renderControlPersonDetail();
   } catch (error) {
@@ -4414,6 +4408,11 @@ function updateControlPaginationUi(totalItems, visibleItems) {
   const end = hasItems ? start + visibleItems - 1 : 0;
 
   controlTotalCount.textContent = String(totalItems);
+  if (controlPeopleCount) {
+    controlPeopleCount.textContent = controlResultsTruncated
+      ? "-"
+      : String(controlSummaryRows.length);
+  }
   if (controlPageCount) {
     controlPageCount.textContent = String(visibleItems);
   }
@@ -4433,6 +4432,7 @@ function buildControlFilters() {
     personal: controlPersonalInput.value.trim(),
     centro: controlCentroInput.value.trim(),
     puesto: controlPuestoInput.value.trim(),
+    origen: controlOriginInput?.value ?? "",
   };
 }
 
@@ -4552,6 +4552,10 @@ function applyControlFiltersToQuery(query, filters, options = {}) {
     query = query.eq("puesto", filters.puesto);
   }
 
+  if (filters.origen) {
+    query = query.eq("origen", filters.origen);
+  }
+
   return query;
 }
 
@@ -4618,6 +4622,24 @@ async function fetchControlSummary(filters) {
   controlSummaryRows = [];
   controlRecordsTotalMinutes = 0;
 
+  // El resumen del servidor no distingue el origen: con ese filtro se calcula aquí.
+  if (filters.origen) {
+    const byPerson = new Map();
+    for (const row of await fetchAllFilteredControlRecordsForBulk()) {
+      const personal = String(row.personal ?? "Sin nombre");
+      const item = byPerson.get(personal) ?? { personal, total_minutes: 0, record_count: 0 };
+      item.total_minutes += calculateWorkedMinutes(row.hora_inicio, row.hora_fin);
+      item.record_count += 1;
+      byPerson.set(personal, item);
+    }
+    controlSummaryRows = [...byPerson.values()];
+    controlRecordsTotalMinutes = controlSummaryRows.reduce(
+      (total, row) => total + row.total_minutes,
+      0
+    );
+    return;
+  }
+
   const supabase = await getSupabaseClient();
   const { data, error } = await supabase.rpc("get_control_records_summary", {
     p_date_from: filters.dateFrom || null,
@@ -4659,7 +4681,7 @@ async function fetchAllFilteredControlRecordsForBulk() {
     let query = supabase
       .from("registros_horarios")
       .select(
-        "id, personal, dni, centro, puesto, fecha, hora_inicio, hora_fin, tipo_jornada, observacion, eliminado, control"
+        "id, personal, dni, centro, puesto, fecha, hora_inicio, hora_fin, tipo_jornada, observacion, eliminado, control, origen"
       )
       .range(offset, offset + pageSize - 1);
     query = applyControlFiltersToQuery(query, filters);
@@ -10664,25 +10686,29 @@ async function applyControlBulkAssignment() {
   if (!confirmed) return;
 
   const supabase = await getSupabaseClient();
+  let updated = 0;
   for (let offset = 0; offset < ids.length; offset += 500) {
-    const { error } = await supabase
+    const { data, error } = await supabase
       .from("registros_horarios")
       .update(payload)
-      .in("id", ids.slice(offset, offset + 500));
+      .in("id", ids.slice(offset, offset + 500))
+      .eq("origen", "importado")
+      .select("id");
     if (error) {
       setStatus(`No se pudieron actualizar todos los registros: ${error.message}`, "error");
       return;
     }
+    updated += data?.length ?? 0;
   }
 
   controlBulkSourceRows = [];
   controlBulkSourceKey = "";
   await fetchControlFilterOptions();
   await fetchControlRecords();
+  const skipped = ids.length - updated;
   setStatus(
-    `${ids.length} registro${ids.length === 1 ? "" : "s"} actualizado${
-      ids.length === 1 ? "" : "s"
-    } correctamente.`,
+    `${updated} registro${updated === 1 ? "" : "s"} actualizado${updated === 1 ? "" : "s"} correctamente.` +
+      (skipped ? " Los fichajes se corrigen uno a uno desde su botón de editar." : ""),
     "success"
   );
 }
@@ -10876,7 +10902,84 @@ async function loadControlDetailCatalogs() {
   return controlDetailCatalogs;
 }
 
+// Los fichajes no se escriben en la tabla: se corrigen y borran con las funciones de
+// Fichajes, que comprueban el permiso, exigen motivo y guardan el valor anterior.
+let editingControlFichaje = null;
+
+function openControlFichaje(row) {
+  editingControlFichaje = row;
+  document.querySelector("#control-fichaje-title").textContent =
+    `${row.personal_resolved || row.personal} · ${formatDisplayDate(row.fecha)} · ${row.centro}`;
+  document.querySelector("#control-fichaje-start").value = String(row.hora_inicio ?? "").slice(0, 5);
+  document.querySelector("#control-fichaje-end").value = String(row.hora_fin ?? "").slice(0, 5);
+  document.querySelector("#control-fichaje-type").value = row.tipo_jornada || "Normal";
+  document.querySelector("#control-fichaje-comment").value = row.observacion ?? "";
+  document.querySelector("#control-fichaje-reason").value = "";
+  document.querySelector("#control-fichaje-status").textContent = "";
+  document.querySelector("#control-fichaje-dialog").showModal();
+}
+
+async function submitControlFichaje(name, args) {
+  const dialog = document.querySelector("#control-fichaje-dialog");
+  const status = document.querySelector("#control-fichaje-status");
+  const buttons = dialog.querySelectorAll("button");
+  buttons.forEach((button) => (button.disabled = true));
+  status.textContent = "";
+  try {
+    const supabase = await getSupabaseClient();
+    const { error } = await supabase.rpc(name, args);
+    if (error) throw error;
+    dialog.close();
+    await fetchControlRecords();
+    setStatus(name === "fichaje_borrar" ? "Fichaje borrado." : "Fichaje corregido.", "success");
+  } catch (error) {
+    status.textContent = error.message || "No se pudo guardar.";
+  } finally {
+    buttons.forEach((button) => (button.disabled = false));
+  }
+}
+
+function initControlFichajeDialog() {
+  const value = (id) => document.querySelector(`#control-fichaje-${id}`).value.trim();
+  const needReason = () => {
+    if (value("reason")) return false;
+    document.querySelector("#control-fichaje-status").textContent = "Escribe el motivo del cambio.";
+    return true;
+  };
+  document.querySelector("#control-fichaje-form")?.addEventListener("submit", (event) => {
+    event.preventDefault();
+    if (needReason()) return;
+    void submitControlFichaje("fichaje_guardar", {
+      p_id: editingControlFichaje.id,
+      p_fecha: editingControlFichaje.fecha,
+      p_hora_inicio: value("start"),
+      p_hora_fin: value("end"),
+      p_tipo_jornada: value("type"),
+      p_observacion: value("comment") || null,
+      p_motivo: value("reason"),
+    });
+  });
+  document.querySelector("#control-fichaje-delete")?.addEventListener("click", () => {
+    if (needReason() || !window.confirm("¿Borrar este fichaje?")) return;
+    void submitControlFichaje("fichaje_borrar", {
+      p_id: editingControlFichaje.id,
+      p_motivo: value("reason"),
+    });
+  });
+  document.querySelector("#control-fichaje-close")?.addEventListener("click", () => {
+    document.querySelector("#control-fichaje-dialog").close();
+  });
+}
+
 async function openControlDetail(recordId) {
+  const fichaje = [...currentControlRecords, ...controlPersonViewRecords].find(
+    (row) => String(row.id) === String(recordId) && row.origen === "fichaje"
+  );
+  if (fichaje) {
+    openControlFichaje(fichaje);
+    return;
+  }
+
   if (!controlFilterSourceRecords.length) {
     await fetchControlFilterOptions();
   }
@@ -11379,7 +11482,7 @@ async function fetchControlRecords() {
   let query = supabase
     .from("registros_horarios")
     .select(
-      "id, personal, dni, centro, puesto, fecha, hora_inicio, hora_fin, tipo_jornada, observacion, eliminado, control",
+      "id, personal, dni, centro, puesto, fecha, hora_inicio, hora_fin, tipo_jornada, observacion, eliminado, control, origen",
       { count: "exact" }
     )
     .range(from, to);
@@ -35400,6 +35503,7 @@ function clearControlFilters() {
   controlPersonalInput.value = "";
   controlCentroInput.value = "";
   controlPuestoInput.value = "";
+  if (controlOriginInput) controlOriginInput.value = "";
   controlCurrentPage = 1;
   controlPersonalSuggestions?.classList.add("hidden");
   updateControlPersonalClear();
@@ -35414,6 +35518,7 @@ function resetSingleControlFilter(filterName) {
     personal: controlPersonalInput,
     centro: controlCentroInput,
     puesto: controlPuestoInput,
+    origen: controlOriginInput,
   };
 
   const field = fieldMap[filterName];
@@ -37514,6 +37619,7 @@ function initControlFilters() {
   controlPersonalInput.value = "";
   controlCentroInput.value = "";
   controlPuestoInput.value = "";
+  if (controlOriginInput) controlOriginInput.value = "";
   controlCurrentPage = 1;
 }
 
@@ -40133,6 +40239,7 @@ async function init() {
   controlViewToggleTableButton?.addEventListener("click", () => {
     setControlViewMode("table");
   });
+  initControlFichajeDialog();
   controlViewTogglePersonButton?.addEventListener("click", () => {
     setControlViewMode("person");
   });
