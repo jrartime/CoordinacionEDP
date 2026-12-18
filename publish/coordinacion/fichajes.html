@@ -1,0 +1,101 @@
+﻿<!DOCTYPE html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Fichajes EDP</title>
+    <link rel="manifest" href="./manifest.json" />
+    <meta name="theme-color" content="#155dfc" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png" />
+    <link rel="stylesheet" href="./fichajes.css?v=20261218-1" />
+  </head>
+  <body>
+    <header class="bar">
+      <button id="back-button" type="button" class="bar-button" hidden>‹ Volver</button>
+      <h1>Fichajes</h1>
+      <button id="logout-button" type="button" class="bar-button" hidden>Salir</button>
+    </header>
+
+    <main>
+      <p id="status" class="status" role="status" aria-live="polite">Cargando…</p>
+
+      <form id="login-view" class="card" hidden>
+        <label>Correo electrónico
+          <input id="login-email" type="email" autocomplete="email" required />
+        </label>
+        <label>Contraseña
+          <input id="login-password" type="password" autocomplete="current-password" required />
+        </label>
+        <button type="submit" class="primary">Entrar</button>
+        <p class="hint">Es la misma cuenta del portal laboral.</p>
+      </form>
+
+      <section id="choose-view" hidden>
+        <button id="choose-schedule" type="button" class="choice" disabled>
+          <strong>Mi horario</strong>
+          <span id="choose-schedule-hint">Comprobando…</span>
+        </button>
+        <button type="button" class="choice" disabled>
+          <strong>Marcar a mano</strong>
+          <span>Disponible próximamente</span>
+        </button>
+      </section>
+
+      <section id="day-view" hidden>
+        <nav class="day-nav">
+          <button id="prev-day" type="button" aria-label="Día anterior">‹</button>
+          <div>
+            <strong id="day-title"></strong>
+            <button id="today-button" type="button" class="link">Ir a hoy</button>
+          </div>
+          <button id="next-day" type="button" aria-label="Día siguiente">›</button>
+        </nav>
+        <p id="closed-note" class="hint" hidden>Mes cerrado: solo consulta.</p>
+        <ul id="day-list" class="shifts"></ul>
+      </section>
+    </main>
+
+    <dialog id="sheet">
+      <form id="sheet-form">
+        <h2 id="sheet-title"></h2>
+        <p id="sheet-subtitle" class="hint"></p>
+        <div class="time-field">
+          <label for="start-time">Entrada</label>
+          <button type="button" data-step="start-time:-15" aria-label="Entrada 15 minutos antes">−15</button>
+          <input id="start-time" type="time" required />
+          <button type="button" data-step="start-time:15" aria-label="Entrada 15 minutos después">+15</button>
+        </div>
+        <div class="time-field">
+          <label for="end-time">Salida</label>
+          <button type="button" data-step="end-time:-15" aria-label="Salida 15 minutos antes">−15</button>
+          <input id="end-time" type="time" required />
+          <button type="button" data-step="end-time:15" aria-label="Salida 15 minutos después">+15</button>
+        </div>
+        <label>Tipo de jornada
+          <select id="day-type">
+            <option>Normal</option>
+            <option>Vacaciones</option>
+            <option>Festivo</option>
+            <option>Otro</option>
+          </select>
+        </label>
+        <label>Comentario
+          <textarea id="comment" rows="2"></textarea>
+        </label>
+        <label id="reason-field" hidden>Motivo del cambio
+          <textarea id="reason" rows="2"></textarea>
+        </label>
+        <p id="sheet-status" class="status error" role="alert"></p>
+        <button id="save-button" type="submit" class="primary">Fichar</button>
+        <button id="delete-button" type="button" class="danger" hidden>Borrar fichaje</button>
+        <button id="close-button" type="button">Cerrar</button>
+      </form>
+    </dialog>
+
+    <script src="./config.js"></script>
+    <script src="./shared/supabase-client.js"></script>
+    <script src="./fichajes.js?v=20261218-1" defer></script>
+  </body>
+</html>

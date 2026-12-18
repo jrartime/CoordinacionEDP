@@ -4533,6 +4533,9 @@ function applyControlFiltersToQuery(query, filters, options = {}) {
     throw new Error("Selecciona al menos una fecha para limitar la operacion.");
   }
 
+  // Las previsiones y los fichajes borrados no son partes de horas.
+  query = query.eq("estado", "fichaje").or("origen.eq.importado,eliminado.is.false");
+
   if (filters.dateFrom) {
     query = query.gte("fecha", filters.dateFrom);
   }
@@ -6824,23 +6827,10 @@ async function importPreparedControlRecords() {
       return;
     }
 
-    const { data, error } = await supabase
-      .from("registros_horarios")
-      .select("id")
-      .order("id", { ascending: false })
-      .limit(1);
-
-    if (error) {
-      setStatus(`No se pudo calcular el siguiente id para importar: ${error.message}`, "error");
-      return;
-    }
-
-    let nextId = Number(data?.[0]?.id ?? 0) + 1;
+    // El id de las filas nuevas lo pone la base: calcular max+1 aquí chocaba
+    // con los fichajes que entran a la vez.
     recordsToImport.forEach((record) => {
-      if (!record.id) {
-        record.id = nextId;
-        nextId += 1;
-      }
+      if (!record.id) delete record.id;
     });
   }
 
@@ -10750,7 +10740,13 @@ async function deleteSelectedControlRecords() {
   }
 
   const supabase = await getSupabaseClient();
-  const { error } = await supabase.from("registros_horarios").delete().in("id", ids);
+  // Los fichajes no se borran desde aquí.
+  const { data: deleted, error } = await supabase
+    .from("registros_horarios")
+    .delete()
+    .in("id", ids)
+    .eq("origen", "importado")
+    .select("id");
   if (error) {
     setStatus(`No se pudieron borrar los registros seleccionados: ${error.message}`, "error");
     return;
@@ -10760,7 +10756,9 @@ async function deleteSelectedControlRecords() {
   controlSelectiveDeleteMode = false;
   await fetchControlFilterOptions();
   await fetchControlRecords();
-  setStatus(`Registros seleccionados borrados correctamente: ${ids.length}.`, "success");
+  setStatus(`Registros seleccionados borrados correctamente: ${deleted.length}.${
+    deleted.length < ids.length ? " Los fichajes no se borran desde aquí." : ""
+  }`, "success");
 }
 
 async function deleteFilteredControlRecords() {
@@ -10776,12 +10774,12 @@ async function deleteFilteredControlRecords() {
   try {
     const supabase = await getSupabaseClient();
     countQuery = applyControlFiltersToQuery(
-      supabase.from("registros_horarios").select("id", { count: "exact", head: true }),
+      supabase.from("registros_horarios").select("id", { count: "exact", head: true }).eq("origen", "importado"),
       filters,
       { requireDateRange: true }
     );
     deleteQuery = applyControlFiltersToQuery(
-      supabase.from("registros_horarios").delete(),
+      supabase.from("registros_horarios").delete().eq("origen", "importado"),
       filters,
       { requireDateRange: true }
     );
