@@ -21,6 +21,7 @@ Invoke-Step "JavaScript syntax" {
 
   $files = @(
     "coordinacion/app.js",
+    "coordinacion/fichajes-web.js",
     "coordinacion/fichajes.js",
     "coordinacion/facturacion.js",
     "coordinacion/formacion.js",

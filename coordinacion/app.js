@@ -44,6 +44,7 @@ const CONCILIA_MODULE_BY_TAB_KEY = {
 const PRIVATE_TAB_TARGETS = new Set([
   "programming",
   "control",
+  "fichajes",
   "events",
   "concilia",
   "search",
@@ -1263,6 +1264,7 @@ const loginView = document.querySelector("#login-view");
 const privateView = document.querySelector("#private-view");
 const privateTabSearchButton = document.querySelector("#private-tab-search");
 const privateTabControlButton = document.querySelector("#private-tab-control");
+const privateTabFichajesButton = document.querySelector("#private-tab-fichajes");
 const privateTabEventsButton = document.querySelector("#private-tab-events");
 const privateTabConciliaButton = document.querySelector("#private-tab-concilia");
 const privateTabActividadesButton = document.querySelector("#private-tab-actividades");
@@ -1286,6 +1288,7 @@ const mobileNavList = document.querySelector("#mobile-nav-list");
 const privateTabPanelNew = document.querySelector("#private-tab-panel-new");
 const privateTabPanelSearch = document.querySelector("#private-tab-panel-search");
 const privateTabPanelControl = document.querySelector("#private-tab-panel-control");
+const privateTabPanelFichajes = document.querySelector("#private-tab-panel-fichajes");
 const privateTabPanelEvents = document.querySelector("#private-tab-panel-events");
 const privateTabPanelContracts = document.querySelector("#private-tab-panel-contracts");
 const privateTabPanelPersonal = document.querySelector("#private-tab-panel-personal");
@@ -2712,9 +2715,11 @@ function renderMobileNav() {
     return;
   }
 
-  const items = [{ key: "home", label: "Inicio" }].concat(
-    ACCESS_ASSIGNABLE_TABS.filter((tab) => currentAllowedPrivateTabs.has(tab.key))
-  );
+  const assigned = ACCESS_ASSIGNABLE_TABS.filter((tab) => currentAllowedPrivateTabs.has(tab.key));
+  if (currentAllowedPrivateTabs.has("fichajes")) {
+    assigned.splice(assigned.findIndex((tab) => tab.key === "control") + 1, 0, { key: "fichajes", label: "Fichajes" });
+  }
+  const items = [{ key: "home", label: "Inicio" }].concat(assigned);
 
   mobileNavList.innerHTML = items
     .map((item) => {
@@ -2885,6 +2890,7 @@ function syncAccessTabVisibility() {
   const tabButtons = {
     search: privateTabSearchButton,
     control: privateTabControlButton,
+    fichajes: privateTabFichajesButton,
     events: privateTabEventsButton,
     concilia: privateTabConciliaButton,
     actividades: privateTabActividadesButton,
@@ -3054,6 +3060,9 @@ function switchPrivateTab(target) {
 
   privateTabPanelSearch.classList.toggle("hidden", !hasAnyAccess || !showSearch);
   privateTabPanelControl.classList.toggle("hidden", !hasAnyAccess || !showControl);
+  privateTabPanelFichajes?.classList.toggle("hidden", !hasAnyAccess || normalizedTarget !== "fichajes");
+  privateTabFichajesButton?.classList.toggle("active", normalizedTarget === "fichajes");
+  privateTabFichajesButton?.setAttribute("aria-pressed", String(normalizedTarget === "fichajes"));
   privateTabPanelEvents?.classList.toggle("hidden", !hasAnyAccess || !showEvents);
   privateTabPanelProgramming.classList.toggle("hidden", !hasAnyAccess || !showProgramming);
   privateTabPanelContracts?.classList.toggle("hidden", !hasAnyAccess || !showContracts);
@@ -15566,6 +15575,10 @@ async function loadCurrentAccessRole() {
         );
     if (currentAllowedPrivateTabs.has("actividades")) {
       currentAllowedPrivateTabs.add("registros");
+    }
+    // Fichajes lee la misma tabla que Control personal: mismo permiso.
+    if (currentAllowedPrivateTabs.has("control")) {
+      currentAllowedPrivateTabs.add("fichajes");
     }
     applyBillingRedirectAdminVisibility();
   } catch (_error) {
@@ -37508,6 +37521,7 @@ async function init() {
       setStatus(error?.message || "No se pudieron cargar las candidaturas.", "error");
     });
   });
+  privateTabFichajesButton?.addEventListener("click", () => switchPrivateTab("fichajes"));
   privateTabControlButton.addEventListener("click", () => {
     switchPrivateTab("control");
     void refreshPrivateTabData("control").catch((error) => {
