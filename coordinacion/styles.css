@@ -10057,3 +10057,15 @@ button.personal-cert-badge:hover {
 .records-historial-dialog .records-table td {
   white-space: nowrap;
 }
+
+/* Pestaña Fichajes */
+.fw-filters { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; margin-bottom: 14px; }
+.fw-filters label, .fw-editor label { display: grid; gap: 4px; font-size: 0.85rem; }
+.fw-message:empty { display: none; }
+.fw-message.error { color: #b91c1c; }
+.fw-person { border: 1px solid #e5e7eb; border-radius: 10px; margin-bottom: 8px; padding: 10px 14px; background: #fff; }
+.fw-person summary { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; cursor: pointer; }
+.fw-person .table-wrapper { margin-top: 10px; }
+.fw-editor { width: min(440px, 92vw); border: 0; border-radius: 12px; padding: 20px; box-shadow: 0 20px 50px rgba(16, 24, 40, 0.3); }
+.fw-editor form { display: grid; gap: 10px; }
+.fw-editor-actions { display: flex; flex-wrap: wrap; gap: 8px; }
