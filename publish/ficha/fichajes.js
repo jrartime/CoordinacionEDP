@@ -53,8 +53,14 @@
   // ---- Pantalla de elección -------------------------------------------------
 
   async function openChoose() {
+    // Quien venía del listado sin sesión vuelve a él al entrar.
+    if (new URLSearchParams(window.location.search).get("volver") === "listado") {
+      window.location.replace("./listado.html");
+      return;
+    }
     show("choose-view");
     setStatus();
+    void showListLink();
     const button = $("choose-schedule");
     const hint = $("choose-schedule-hint");
     button.disabled = true;
@@ -74,6 +80,15 @@
     } catch (error) {
       hint.textContent = "No disponible";
       setStatus(error.message, true);
+    }
+  }
+
+  // El listado de todos lee lo mismo que Control personal: mismo permiso.
+  async function showListLink() {
+    try {
+      $("choose-list").hidden = !(await rpc("can_access_coordinacion_pestana", { p_pestana: "control" }));
+    } catch (_error) {
+      $("choose-list").hidden = true;
     }
   }
 

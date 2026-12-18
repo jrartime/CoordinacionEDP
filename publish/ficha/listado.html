@@ -1,0 +1,97 @@
+﻿<!DOCTYPE html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Listado de fichajes EDP</title>
+    <link rel="manifest" href="./manifest.json" />
+    <meta name="theme-color" content="#155dfc" />
+    <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png" />
+    <link rel="stylesheet" href="./fichajes.css?v=20261218-4" />
+    <link rel="stylesheet" href="./listado.css?v=20261218-4" />
+  </head>
+  <body>
+    <header class="bar">
+      <a id="back-button" class="bar-button" href="./">‹ Volver</a>
+      <h1>Listado de fichajes</h1>
+      <button id="logout-button" type="button" class="bar-button">Salir</button>
+    </header>
+
+    <main>
+      <p id="status" class="status" role="status" aria-live="polite">Cargando…</p>
+            <div id="listado" hidden>
+              <section class="card">
+                <div class="card-header">
+                  <p class="eyebrow">Fichajes</p>
+                  <h3>Registro de jornada por persona</h3>
+                </div>
+                <div class="fw-filters">
+                    <label for="fw-from">Desde
+                      <input id="fw-from" type="date" />
+                    </label>
+                    <label for="fw-to">Hasta
+                      <input id="fw-to" type="date" />
+                    </label>
+                    <label for="fw-person">Persona o DNI
+                      <input id="fw-person" type="search" autocomplete="off" />
+                    </label>
+                    <label for="fw-place">Instalación
+                      <select id="fw-place"></select>
+                    </label>
+                    <label for="fw-role">Puesto
+                      <select id="fw-role"></select>
+                    </label>
+                    <label for="fw-start-from">Entrada desde
+                      <input id="fw-start-from" type="time" />
+                    </label>
+                    <label for="fw-end-to">Salida hasta
+                      <input id="fw-end-to" type="time" />
+                    </label>
+                    <label for="fw-hours-min">Horas mínimas
+                      <input id="fw-hours-min" type="number" min="0" step="0.25" />
+                    </label>
+                    <label for="fw-hours-max">Horas máximas
+                      <input id="fw-hours-max" type="number" min="0" step="0.25" />
+                    </label>
+                    <label for="fw-state">Estado
+                      <select id="fw-state"><option value="">Todos</option><option value="fichaje">Fichado</option><option value="prevision">Previsión</option><option value="editado">Editado</option></select>
+                    </label>
+                    <label for="fw-origin">Origen
+                      <select id="fw-origin"><option value="fichaje">Fichajes</option><option value="importado">Importados</option><option value="">Todos</option></select>
+                    </label>
+                </div>
+                <div class="results-summary">
+                    <article class="summary-chip"><span class="summary-label">Personas</span><strong id="fw-total-people">0</strong></article>
+                    <article class="summary-chip"><span class="summary-label">Registros</span><strong id="fw-total-rows">0</strong></article>
+                    <article class="summary-chip"><span class="summary-label">Horas</span><strong id="fw-total-hours">0</strong></article>
+                    <button id="fw-reload" type="button" class="secondary-button">Actualizar</button>
+                </div>
+                <p id="fw-message" class="fw-message" role="status"></p>
+                <div id="fw-list"></div>
+              </section>
+              <dialog id="fw-editor" class="fw-editor">
+                <form id="fw-edit-form">
+                  <h3 id="fw-edit-title"></h3>
+                  <label>Entrada <input id="fw-edit-start" type="time" required /></label>
+                  <label>Salida <input id="fw-edit-end" type="time" required /></label>
+                  <label>Tipo de jornada
+                    <select id="fw-edit-type"><option>Normal</option><option>Vacaciones</option><option>Festivo</option><option>Otro</option></select>
+                  </label>
+                  <label>Comentario <textarea id="fw-edit-comment" rows="2"></textarea></label>
+                  <label>Motivo del cambio <textarea id="fw-edit-reason" rows="2"></textarea></label>
+                  <p id="fw-edit-status" class="fw-message error" role="alert"></p>
+                  <div class="fw-editor-actions">
+                    <button id="fw-edit-save" type="submit">Guardar</button>
+                    <button id="fw-edit-delete" type="button" class="secondary-button">Borrar fichaje</button>
+                    <button id="fw-edit-close" type="button" class="secondary-button">Cerrar</button>
+                  </div>
+                </form>
+              </dialog>
+            </div>
+    </main>
+
+    <script src="./config.js"></script>
+    <script src="./shared/supabase-client.js"></script>
+    <script src="./listado.js?v=20261218-4" defer></script>
+  </body>
+</html>

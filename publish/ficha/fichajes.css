@@ -58,6 +58,8 @@ main { max-width: 520px; margin: 0 auto; padding: 16px 12px 32px; }
 .hint { margin: 0; font-size: 0.85rem; color: #6a7282; }
 
 .choice { display: grid; gap: 4px; padding: 22px 16px; text-align: left; }
+a.choice { border: 1px solid #d1d5dc; border-radius: 10px; background: #fff; color: inherit; text-decoration: none; }
+a.bar-button { grid-column: 1; grid-row: 1; justify-self: start; color: inherit; text-decoration: none; }
 .choice strong { font-size: 1.15rem; }
 .choice span { font-size: 0.85rem; color: #6a7282; }
 
