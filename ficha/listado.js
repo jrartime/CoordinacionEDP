@@ -1,9 +1,6 @@
-// Pestaña «Fichajes»: registros de cada persona con filtros, y corrección por
+// Listado de fichajes: registros de cada persona con filtros, y corrección por
 // administración y coordinación (el servidor comprueba el permiso en fichaje_*).
 (function () {
-  const panel = document.querySelector("#private-tab-panel-fichajes");
-  if (!panel) return;
-
   const $ = (id) => document.getElementById(`fw-${id}`);
   const COLUMNS =
     "id,fecha,hora_inicio,hora_fin,personal,dni,centro,puesto,tipo_jornada,observacion,origen,estado,editado,motivo_edicion,fichado_en,contrato_id";
@@ -281,12 +278,37 @@
   );
   $("reload").addEventListener("click", load);
 
-  setDefaultDates();
-  // Se carga al mostrarse la pestaña, venga del botón, del menú móvil o del último uso.
-  let visible = false;
-  new MutationObserver(() => {
-    const now = !panel.classList.contains("hidden");
-    if (now && !visible) void load();
-    visible = now;
-  }).observe(panel, { attributes: true, attributeFilter: ["class"] });
+  async function init() {
+    const status = document.getElementById("status");
+    try {
+      const supabase = await client();
+      const session = await window.SupabaseApp.ensureSession({ silent: true });
+      if (!session) {
+        window.location.replace("./?volver=listado");
+        return;
+      }
+      document.getElementById("logout-button").addEventListener("click", async () => {
+        await supabase.auth.signOut();
+        window.SupabaseApp.setSession(null);
+        window.location.replace("./");
+      });
+      const { data: allowed, error } = await supabase.rpc("can_access_coordinacion_pestana", {
+        p_pestana: "control",
+      });
+      if (error) throw error;
+      if (!allowed) {
+        status.textContent = "No tienes acceso al listado de fichajes.";
+        return;
+      }
+      status.textContent = "";
+      document.getElementById("listado").hidden = false;
+      setDefaultDates();
+      await load();
+    } catch (error) {
+      status.textContent = error.message || "No se pudo abrir el listado.";
+      status.classList.add("error");
+    }
+  }
+
+  void init();
 })();

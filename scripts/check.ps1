@@ -21,8 +21,8 @@ Invoke-Step "JavaScript syntax" {
 
   $files = @(
     "coordinacion/app.js",
-    "coordinacion/fichajes-web.js",
-    "coordinacion/fichajes.js",
+    "ficha/listado.js",
+    "ficha/fichajes.js",
     "coordinacion/facturacion.js",
     "coordinacion/formacion.js",
     "coordinacion/reconocimientos.js",
@@ -86,7 +86,7 @@ if (-not $SkipPublish) {
       throw "No existe publish/. Ejecuta scripts/publish.ps1 primero."
     }
 
-    $sites = @("coordinacion", "curriculos", "programacion", "concilia")
+    $sites = @("coordinacion", "ficha", "curriculos", "programacion", "concilia")
     foreach ($site in $sites) {
       $siteRoot = Join-Path $publishRoot $site
       $sharedRoot = Join-Path $siteRoot "shared"

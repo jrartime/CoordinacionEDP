@@ -1,0 +1,16 @@
+/* Listado de fichajes: se carga después de fichajes.css. */
+main { max-width: 1200px; padding-bottom: 32px; }
+.card { display: block; }
+.fw-filters { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; margin-bottom: 14px; }
+.results-summary { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 14px; }
+.summary-chip { display: flex; gap: 8px; align-items: baseline; padding: 8px 12px; border: 1px solid #e5e7eb; border-radius: 10px; background: #fff; }
+.summary-label, .muted-text { font-size: 0.8rem; color: #6a7282; }
+.fw-message:empty { display: none; }
+.fw-message.error { color: #bf000f; }
+.fw-person { border: 1px solid #e5e7eb; border-radius: 10px; margin-bottom: 8px; padding: 10px 14px; background: #fff; }
+.fw-person summary { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; cursor: pointer; }
+.table-wrapper { margin-top: 10px; overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
+th, td { padding: 8px 10px; border-bottom: 1px solid #e5e7eb; text-align: left; vertical-align: top; }
+dialog { width: min(440px, 92vw); margin: auto; border-radius: 12px; padding: 20px; }
+.fw-editor-actions { display: flex; flex-wrap: wrap; gap: 8px; }
