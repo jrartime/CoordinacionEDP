@@ -60,7 +60,6 @@
     }
     show("choose-view");
     setStatus();
-    void showListLink();
     const button = $("choose-schedule");
     const hint = $("choose-schedule-hint");
     button.disabled = true;
@@ -80,15 +79,6 @@
     } catch (error) {
       hint.textContent = "No disponible";
       setStatus(error.message, true);
-    }
-  }
-
-  // El listado de todos lee lo mismo que Control personal: mismo permiso.
-  async function showListLink() {
-    try {
-      $("choose-list").hidden = !(await rpc("can_access_coordinacion_pestana", { p_pestana: "control" }));
-    } catch (_error) {
-      $("choose-list").hidden = true;
     }
   }
 

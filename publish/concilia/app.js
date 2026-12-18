@@ -11,7 +11,6 @@
   const MODULE_TAB_TARGETS = new Set([
     "asistencia",
     "alumnado",
-    "nee",
   ]);
   const ATTENDANCE_ONLY_EMAILS = new Set(["colegio@conciliaoviedo.es"]);
   let allowedModuleTabTargets = MODULE_TAB_TARGETS;
@@ -201,24 +200,6 @@
   const attendancePageSize = document.querySelector("#attendance-page-size");
   const attendancePreviousPage = document.querySelector("#attendance-previous-page");
   const attendanceNextPage = document.querySelector("#attendance-next-page");
-  const neeFiltersForm = document.querySelector("#nee-filters-form");
-  const filterNeeAlumnado = document.querySelector("#filter-nee-alumnado");
-  const clearNeeFilterButton = document.querySelector("#clear-nee-filter-button");
-  const neeSummary = document.querySelector("#nee-summary");
-  const neeTableBody = document.querySelector("#nee-table-body");
-  const neePaginationSummary = document.querySelector("#nee-pagination-summary");
-  const neePageSize = document.querySelector("#nee-page-size");
-  const neePreviousPage = document.querySelector("#nee-previous-page");
-  const neeNextPage = document.querySelector("#nee-next-page");
-  const comedorFiltersForm = document.querySelector("#comedor-filters-form");
-  const filterComedorCentro = document.querySelector("#filter-comedor-centro");
-  const filterComedorAlumnado = document.querySelector("#filter-comedor-alumnado");
-  const comedorSummary = document.querySelector("#comedor-summary");
-  const comedorTableBody = document.querySelector("#comedor-table-body");
-  const comedorPaginationSummary = document.querySelector("#comedor-pagination-summary");
-  const comedorPageSize = document.querySelector("#comedor-page-size");
-  const comedorPreviousPage = document.querySelector("#comedor-previous-page");
-  const comedorNextPage = document.querySelector("#comedor-next-page");
   const availabilityFiltersForm = document.querySelector("#availability-filters-form");
   const availabilityNameFilter = document.querySelector("#availability-name-filter");
   const availabilitySummary = document.querySelector("#availability-summary");
@@ -419,14 +400,6 @@
   let mobileComedorPanelOpen = false;
   let mobileAttendanceDay = null;
   let mobileAttendancePresenceFilter = "all";
-  let neeRows = [];
-  let neeTotalCount = 0;
-  let neeCurrentPage = 1;
-  let neeRowsPerPage = Number(neePageSize?.value || 50);
-  let comedorRows = [];
-  let comedorTotalCount = 0;
-  let comedorCurrentPage = 1;
-  let comedorRowsPerPage = Number(comedorPageSize?.value || 50);
   let availabilityRows = [];
   let availabilityTotalCount = 0;
   let availabilityCurrentPage = 1;
@@ -952,16 +925,6 @@
       return;
     }
 
-    if (target === "nee") {
-      await loadNeeRows(supabase);
-      return;
-    }
-
-    if (target === "comedor") {
-      await loadComedorPanel(supabase);
-      return;
-    }
-
     if (target === "disponibilidad") {
       await loadAvailabilityRows();
       return;
@@ -1023,22 +986,6 @@
     attendancePreviousPage.disabled = attendanceCurrentPage <= 1;
     attendanceNextPage.disabled = attendanceCurrentPage >= totalPages;
     attendancePaginationSummary.textContent = `Pagina ${attendanceCurrentPage} de ${totalPages}`;
-  }
-
-  function updateNeePagination() {
-    const totalPages = Math.max(1, Math.ceil(neeTotalCount / neeRowsPerPage));
-    neeCurrentPage = Math.min(Math.max(1, neeCurrentPage), totalPages);
-    neePreviousPage.disabled = neeCurrentPage <= 1;
-    neeNextPage.disabled = neeCurrentPage >= totalPages;
-    neePaginationSummary.textContent = `Pagina ${neeCurrentPage} de ${totalPages}`;
-  }
-
-  function updateComedorPagination() {
-    const totalPages = Math.max(1, Math.ceil(comedorTotalCount / comedorRowsPerPage));
-    comedorCurrentPage = Math.min(Math.max(1, comedorCurrentPage), totalPages);
-    comedorPreviousPage.disabled = comedorCurrentPage <= 1;
-    comedorNextPage.disabled = comedorCurrentPage >= totalPages;
-    comedorPaginationSummary.textContent = `Pagina ${comedorCurrentPage} de ${totalPages}`;
   }
 
   function updateAvailabilityPagination() {
@@ -1133,6 +1080,7 @@
       !filters.centro
         ? {
             field: "centro",
+            cls: "col-centro",
             label: "Centro",
             render: (row) => escapeHtml(row.centro),
           }
@@ -1140,17 +1088,20 @@
       !filters.semana
         ? {
             field: "semana",
+            cls: "col-semana",
             label: "Semana",
             render: (row) => escapeHtml(row.semana),
           }
         : null,
       {
         field: "edad",
+        cls: "col-edad",
         label: "Edad",
         render: (row) => escapeHtml(formatStudentAge(row)),
       },
       {
         field: "grupo",
+        cls: "col-grupo",
         label: "Grupo",
         render: (row) => `
           <select
@@ -1165,6 +1116,7 @@
       },
       {
         field: "alumnado",
+        cls: "col-alumnado",
         label: "Alumnado",
         render: (row) => {
           const age = formatStudentAge(row);
@@ -1197,6 +1149,7 @@
       },
       {
         field: "comedor",
+        cls: "col-comedor",
         label: "Comedor",
         render: (row) => `
           <input
@@ -1211,21 +1164,39 @@
       },
       {
         field: null,
+        cls: "col-nee",
+        label: "NEE",
+        render: (row) => `
+          <input
+            class="student-inline-checkbox student-nee-checkbox"
+            type="checkbox"
+            data-codigo-persona="${escapeHtml(row.codigo_persona)}"
+            ${String(row.nee ?? "").trim() ? "checked" : ""}
+            aria-label="NEE para ${escapeHtml(row.alumnado)}"
+          />
+        `,
+      },
+      {
+        field: null,
+        cls: "col-auth",
         label: "Irse solo/a",
-        render: (row) => renderAuthorizationCell(row.autoriza_se_va_solo),
+        render: (row) => renderAuthorizationCell(row, "autoriza_se_va_solo"),
       },
       {
         field: null,
+        cls: "col-auth",
         label: "Salidas",
-        render: (row) => renderAuthorizationCell(row.autoriza_salidas_centro),
+        render: (row) => renderAuthorizationCell(row, "autoriza_salidas_centro"),
       },
       {
         field: null,
+        cls: "col-auth",
         label: "Fotos y vídeos",
-        render: (row) => renderAuthorizationCell(row.autoriza_imagenes),
+        render: (row) => renderAuthorizationCell(row, "autoriza_imagenes"),
       },
       {
         field: null,
+        cls: "col-acciones",
         label: "Acciones",
         render: (row) => `
           <button class="compact-button tooltip-button" type="button" aria-label="Editar alumno" data-edit-student="${escapeHtml(row.id)}">
@@ -1240,11 +1211,11 @@
         ${columns
           .map((column) => {
             if (!column.field) {
-              return `<th>${escapeHtml(column.label)}</th>`;
+              return `<th class="${column.cls || ""}">${escapeHtml(column.label)}</th>`;
             }
 
             return `
-              <th>
+              <th class="${column.cls || ""}">
                 <button class="sort-button" type="button" data-student-sort-field="${escapeHtml(column.field)}">
                   ${escapeHtml(column.label)}
                 </button>
@@ -1266,11 +1237,20 @@
       .map(
         (row) => `
           <tr>
-            ${columns.map((column) => `<td>${column.render(row)}</td>`).join("")}
+            ${columns.map((column) => `<td class="${column.cls || ""}">${column.render(row)}</td>`).join("")}
           </tr>
         `
       )
       .join("");
+    studentsTableBody
+      .querySelectorAll('input[data-sin-formulario="1"]')
+      .forEach((input) => {
+        input.indeterminate = true;
+        input.addEventListener("change", () => {
+          input.indeterminate = false;
+          input.dataset.sinFormulario = "0";
+        });
+      });
   }
 
   function createEmptyWeeklySummary() {
@@ -1595,16 +1575,6 @@
     renderSelectOptions(filterCentro, centros, "Todos los centros");
     renderSelectOptions(filterSemana, semanas, "Todas las semanas");
     renderMultiSelectOptions(filterEdad, ageValues, "Todas las edades");
-  }
-
-  function renderComedorFilterOptionRows(optionRows) {
-    const centros = optionRows
-      .filter((row) => row.option_type === "centro")
-      .map((row) => String(row.option_value ?? "").trim())
-      .filter(Boolean)
-      .sort((a, b) => a.localeCompare(b, "es", { sensitivity: "base" }));
-
-    renderSelectOptions(filterComedorCentro, centros, "Todos los centros");
   }
 
   function renderStudentBulkOptionRows(optionRows) {
@@ -3116,117 +3086,6 @@
     }
   }
 
-  function buildNeeRows() {
-    const byStudent = new Map();
-
-    studentRows.forEach((row) => {
-      const personCode = String(row.codigo_persona ?? "").trim();
-      const studentName = String(row.alumnado ?? "").trim() || "Sin nombre";
-      const key = personCode || studentName;
-      const hasNee = Boolean(String(row.nee ?? "").trim());
-
-      if (!byStudent.has(key)) {
-        byStudent.set(key, {
-          codigoPersona: personCode,
-          alumnado: studentName,
-          nee: hasNee,
-        });
-        return;
-      }
-
-      const existing = byStudent.get(key);
-      existing.nee = existing.nee || hasNee;
-    });
-
-    neeRows = Array.from(byStudent.values()).sort((a, b) => {
-      if (a.nee !== b.nee) {
-        return a.nee ? -1 : 1;
-      }
-
-      return a.alumnado.localeCompare(b.alumnado, "es", { sensitivity: "base" });
-    });
-  }
-
-  function renderNeeTable() {
-    if (!studentRows.length) {
-      neeSummary.textContent = "Sin datos cargados.";
-      neeTableBody.innerHTML =
-        '<tr><td colspan="2" class="empty-state">No hay alumnado para mostrar.</td></tr>';
-      return;
-    }
-
-    const search = normalizeText(filterNeeAlumnado.value);
-    const rows = neeRows.filter((row) => !search || normalizeText(row.alumnado).includes(search));
-    const neeTotal = neeRows.filter((row) => row.nee).length;
-
-    neeSummary.textContent = `${rows.length} alumnos mostrados de ${neeRows.length}. ${neeTotal} marcados como NEE.`;
-
-    if (!rows.length) {
-      neeTableBody.innerHTML =
-        '<tr><td colspan="2" class="empty-state">No hay alumnado con esa busqueda.</td></tr>';
-      return;
-    }
-
-    neeTableBody.innerHTML = rows
-      .map(
-        (row) => `
-          <tr>
-            <td>${escapeHtml(row.alumnado)}</td>
-            <td class="nee-check-cell">
-              <input
-                class="nee-checkbox"
-                type="checkbox"
-                data-codigo-persona="${escapeHtml(row.codigoPersona)}"
-                ${row.nee ? "checked" : ""}
-                aria-label="Marcar NEE para ${escapeHtml(row.alumnado)}"
-              />
-            </td>
-          </tr>
-        `
-      )
-      .join("");
-  }
-
-  function renderNeeRows(rows) {
-    neeRows = rows.map((row) => ({
-      codigoPersona: String(row.codigo_persona ?? "").trim(),
-      alumnado: String(row.alumnado ?? "").trim() || "Sin nombre",
-      nee: Boolean(row.nee),
-    }));
-
-    neeTotalCount = Number(rows[0]?.total_count) || neeRows.length;
-    const neeTotal = neeRows.filter((row) => row.nee).length;
-    neeSummary.textContent = `${neeRows.length} alumnos mostrados de ${neeTotalCount}. ${neeTotal} marcados como NEE en esta pagina.`;
-
-    if (!neeRows.length) {
-      neeTotalCount = 0;
-      neeTableBody.innerHTML =
-        '<tr><td colspan="2" class="empty-state">No hay alumnado con esa busqueda.</td></tr>';
-      updateNeePagination();
-      return;
-    }
-
-    neeTableBody.innerHTML = neeRows
-      .map(
-        (row) => `
-          <tr>
-            <td>${escapeHtml(row.alumnado)}</td>
-            <td class="nee-check-cell">
-              <input
-                class="nee-checkbox"
-                type="checkbox"
-                data-codigo-persona="${escapeHtml(row.codigoPersona)}"
-                ${row.nee ? "checked" : ""}
-                aria-label="Marcar NEE para ${escapeHtml(row.alumnado)}"
-              />
-            </td>
-          </tr>
-        `
-      )
-      .join("");
-    updateNeePagination();
-  }
-
   async function updateStudentNee(codigoPersona, isNee) {
     if (!codigoPersona) {
       setStatus("No se pudo actualizar NEE: falta el codigo de persona.", "error");
@@ -3271,104 +3130,12 @@
 
       await Promise.all([
         applyStudentFilters(),
-        loadNeeRows(supabase),
         loadWeeklySummary(supabase),
       ]);
       setStatus(isNee ? "Alumno marcado como NEE." : "Marca NEE retirada.", "success");
       return true;
     } catch (error) {
       setStatus(`No se pudo actualizar NEE: ${error.message}`, "error");
-      return false;
-    }
-  }
-
-  function renderComedorRows(rows) {
-    comedorRows = rows.map((row) => ({
-      codigoPersona: String(row.codigo_persona ?? "").trim(),
-      centro: String(row.centro ?? "").trim() || "Sin centro",
-      alumnado: String(row.alumnado ?? "").trim() || "Sin nombre",
-      comedor: Boolean(row.comedor),
-    }));
-
-    comedorTotalCount = Number(rows[0]?.total_count) || comedorRows.length;
-    const comedorTotal = comedorRows.filter((row) => row.comedor).length;
-    comedorSummary.textContent = `${comedorRows.length} alumnos mostrados de ${comedorTotalCount}. ${comedorTotal} con comedor en esta pagina.`;
-
-    if (!comedorRows.length) {
-      comedorTotalCount = 0;
-      comedorTableBody.innerHTML =
-        '<tr><td colspan="3" class="empty-state">No hay alumnado con esos filtros.</td></tr>';
-      updateComedorPagination();
-      return;
-    }
-
-    comedorTableBody.innerHTML = comedorRows
-      .map(
-        (row) => `
-          <tr>
-            <td>${escapeHtml(row.centro)}</td>
-            <td>${escapeHtml(row.alumnado)}</td>
-            <td class="nee-check-cell">
-              <input
-                class="comedor-checkbox"
-                type="checkbox"
-                data-comedor-codigo-persona="${escapeHtml(row.codigoPersona)}"
-                data-comedor-centro="${escapeHtml(row.centro)}"
-                ${row.comedor ? "checked" : ""}
-                aria-label="Marcar comedor para ${escapeHtml(row.alumnado)}"
-              />
-            </td>
-          </tr>
-        `
-      )
-      .join("");
-    updateComedorPagination();
-  }
-
-  async function updateStudentComedor(codigoPersona, centro, comedor) {
-    if (!codigoPersona) {
-      setStatus("No se pudo actualizar comedor: falta el codigo de persona.", "error");
-      return false;
-    }
-
-    try {
-      const supabase = await getSupabaseClient();
-      const { data, error } = await supabase.rpc("set_concilia_comedor", {
-        p_codigo_persona: codigoPersona,
-        p_centro: centro || null,
-        p_comedor: comedor,
-      });
-
-      if (error) {
-        throw error;
-      }
-
-      if (!Number(data)) {
-        throw new Error("no se encontraron registros visibles para ese alumno.");
-      }
-
-      studentRows.forEach((row) => {
-        const samePerson = String(row.codigo_persona ?? "").trim() === String(codigoPersona).trim();
-        const rowCentro = String(row.centro ?? "").trim() || "Sin centro";
-        const sameCentro = !centro || rowCentro === centro;
-        if (samePerson && sameCentro) {
-          row.comedor = Boolean(comedor);
-        }
-      });
-
-      await Promise.all([
-        applyStudentFilters(),
-        loadComedorRows(supabase),
-      ]);
-      setStatus(
-        comedor
-          ? "Alumno marcado con comedor en todas sus semanas."
-          : "Comedor retirado en todas sus semanas.",
-        "success"
-      );
-      return true;
-    } catch (error) {
-      setStatus(`No se pudo actualizar comedor: ${error.message}`, "error");
       return false;
     }
   }
@@ -5016,10 +4783,19 @@
     return select?.value === "true" ? true : select?.value === "false" ? false : null;
   }
 
-  function renderAuthorizationCell(value) {
-    const text = value === true ? "Sí" : value === false ? "No" : "—";
-    const kind = value === true ? "yes" : value === false ? "no" : "none";
-    return `<span class="student-authorization student-authorization-${kind}">${text}</span>`;
+  // Casilla: marcada = sí, vacía = no, con raya = sin formulario (null). Se cambia desde el propio listado.
+  function renderAuthorizationCell(row, field) {
+    const value = row[field];
+    return `<input
+      class="student-inline-checkbox student-authorization-checkbox"
+      type="checkbox"
+      data-student-inline-id="${escapeHtml(row.id)}"
+      data-student-inline-field="${field}"
+      data-sin-formulario="${value == null ? "1" : "0"}"
+      ${value === true ? "checked" : ""}
+      title="${value == null ? "Sin formulario" : value ? "Sí" : "No"}"
+      aria-label="${escapeHtml(field)} para ${escapeHtml(row.alumnado)}"
+    />`;
   }
 
   function fillStudentForm(row) {
@@ -5695,7 +5471,7 @@
   }
 
   async function updateStudentInlineField(studentIdValue, field, value) {
-    if (!studentIdValue || !["comedor", "grupo"].includes(field)) {
+    if (!studentIdValue || !["comedor", "grupo", "autoriza_se_va_solo", "autoriza_salidas_centro", "autoriza_imagenes"].includes(field)) {
       setStatus("No se pudo actualizar el alumno: campo no valido.", "error");
       return false;
     }
@@ -5718,7 +5494,7 @@
       }
 
       setStatus(
-        field === "comedor" ? "Comedor actualizado para esta semana." : "Alumno actualizado.",
+        field === "comedor" ? "Comedor actualizado para esta semana." : field.startsWith("autoriza_") ? "Autorización actualizada." : "Alumno actualizado.",
         "success"
       );
       return true;
@@ -7000,50 +6776,6 @@
     }));
   }
 
-  async function loadNeeRows(supabase) {
-    const { data, error } = await supabase.rpc("get_concilia_nee_rows", {
-      p_alumnado: String(filterNeeAlumnado.value || "").trim() || null,
-      p_limit: neeRowsPerPage,
-      p_offset: (neeCurrentPage - 1) * neeRowsPerPage,
-    });
-    if (error) {
-      throw error;
-    }
-    renderNeeRows(data ?? []);
-  }
-
-  async function loadComedorFilterOptions(supabase) {
-    const { data, error } = await supabase.rpc("get_concilia_filter_options", {
-      p_centro: null,
-      p_semana: null,
-      p_alumnado: null,
-    });
-    if (error) {
-      throw error;
-    }
-    renderComedorFilterOptionRows(data ?? []);
-  }
-
-  async function loadComedorRows(supabase) {
-    const { data, error } = await supabase.rpc("get_concilia_comedor_rows", {
-      p_centro: String(filterComedorCentro?.value || "").trim() || null,
-      p_alumnado: String(filterComedorAlumnado?.value || "").trim() || null,
-      p_limit: comedorRowsPerPage,
-      p_offset: (comedorCurrentPage - 1) * comedorRowsPerPage,
-    });
-    if (error) {
-      throw error;
-    }
-    renderComedorRows(data ?? []);
-  }
-
-  async function loadComedorPanel(supabase) {
-    await Promise.all([
-      loadComedorFilterOptions(supabase),
-      loadComedorRows(supabase),
-    ]);
-  }
-
   async function fetchAllStudents(supabase) {
     const pageSize = 1000;
     const rows = [];
@@ -7291,7 +7023,6 @@
         loadStudentBulkOptions(supabase),
         loadWeeklySummary(supabase),
         loadAttendanceMatrix(supabase),
-        loadNeeRows(supabase),
       ]);
     } catch (error) {
       studentsSummary.textContent = "No se pudieron cargar los datos.";
@@ -7319,10 +7050,6 @@
     studentsTotalCount = 0;
     attendanceRows = [];
     attendanceTotalCount = 0;
-    neeRows = [];
-    neeTotalCount = 0;
-    comedorRows = [];
-    comedorTotalCount = 0;
     availabilityRows = [];
     availabilityTotalCount = 0;
     activitiesRows = [];
@@ -7330,8 +7057,6 @@
     assignmentRows = [];
     studentsCurrentPage = 1;
     attendanceCurrentPage = 1;
-    neeCurrentPage = 1;
-    comedorCurrentPage = 1;
     availabilityCurrentPage = 1;
   }
 
@@ -7353,9 +7078,6 @@
     weeklySummary.textContent = "Cargando resumen...";
     weeklySummaryTableBody.innerHTML =
       '<tr><td colspan="13" class="empty-state">Cargando resumen...</td></tr>';
-    neeTableBody.innerHTML =
-      '<tr><td colspan="2" class="empty-state">Cargando alumnado...</td></tr>';
-    neeSummary.textContent = "Cargando alumnado...";
     showLogin();
   }
 
@@ -7561,7 +7283,7 @@
       }
 
       const field = control.dataset.studentInlineField;
-      const value = field === "comedor" ? Boolean(control.checked) : control.value || null;
+      const value = control.type === "checkbox" ? Boolean(control.checked) : control.value || null;
       void updateStudentInlineField(control.dataset.studentInlineId, field, value);
     });
     studentsBulkFieldSelect?.addEventListener("change", syncStudentsBulkAssignmentUi);
@@ -7672,6 +7394,20 @@
     });
     studentForm.addEventListener("submit", (event) => {
       void handleStudentSubmit(event);
+    });
+    studentsTableBody.addEventListener("change", (event) => {
+      const checkbox = event.target.closest(".student-nee-checkbox");
+      if (!checkbox) {
+        return;
+      }
+
+      checkbox.disabled = true;
+      void updateStudentNee(checkbox.dataset.codigoPersona, checkbox.checked).then((success) => {
+        checkbox.disabled = false;
+        if (!success) {
+          checkbox.checked = !checkbox.checked;
+        }
+      });
     });
     studentsTableBody.addEventListener("click", (event) => {
       const button = event.target.closest("[data-edit-student]");
@@ -7889,102 +7625,6 @@
         checkbox.disabled = false;
       });
     });
-    neeFiltersForm.addEventListener("input", () => {
-      neeCurrentPage = 1;
-      void getSupabaseClient().then((supabase) => loadNeeRows(supabase));
-    });
-    neeFiltersForm.addEventListener("submit", (event) => {
-      event.preventDefault();
-      neeCurrentPage = 1;
-      void getSupabaseClient().then((supabase) => loadNeeRows(supabase));
-    });
-    neeFiltersForm.addEventListener("change", () => {
-      neeCurrentPage = 1;
-      void getSupabaseClient().then((supabase) => loadNeeRows(supabase));
-    });
-    clearNeeFilterButton?.addEventListener("click", () => {
-      neeFiltersForm.reset();
-      neeCurrentPage = 1;
-      void getSupabaseClient().then((supabase) => loadNeeRows(supabase));
-    });
-    neeFiltersForm.addEventListener("click", (event) => {
-      const button = event.target.closest("[data-reset-filter]");
-      if (!button || !resetNamedFormControl(neeFiltersForm, button.dataset.resetFilter)) {
-        return;
-      }
-
-      neeCurrentPage = 1;
-      void getSupabaseClient().then((supabase) => loadNeeRows(supabase));
-    });
-    neePageSize?.addEventListener("change", () => {
-      neeRowsPerPage = Number(neePageSize.value);
-      neeCurrentPage = 1;
-      void getSupabaseClient().then((supabase) => loadNeeRows(supabase));
-    });
-    neePreviousPage?.addEventListener("click", () => {
-      neeCurrentPage -= 1;
-      void getSupabaseClient().then((supabase) => loadNeeRows(supabase));
-    });
-    neeNextPage?.addEventListener("click", () => {
-      neeCurrentPage += 1;
-      void getSupabaseClient().then((supabase) => loadNeeRows(supabase));
-    });
-    comedorFiltersForm?.addEventListener("input", () => {
-      comedorCurrentPage = 1;
-      void getSupabaseClient().then((supabase) => loadComedorRows(supabase));
-    });
-    comedorFiltersForm?.addEventListener("submit", (event) => {
-      event.preventDefault();
-      comedorCurrentPage = 1;
-      void getSupabaseClient().then((supabase) => loadComedorRows(supabase));
-    });
-    comedorFiltersForm?.addEventListener("change", () => {
-      comedorCurrentPage = 1;
-      void getSupabaseClient().then((supabase) => loadComedorRows(supabase));
-    });
-    comedorFiltersForm?.addEventListener("click", (event) => {
-      const button = event.target.closest("[data-reset-filter]");
-      if (
-        !button ||
-        !resetNamedFormControl(comedorFiltersForm, button.dataset.resetFilter)
-      ) {
-        return;
-      }
-
-      comedorCurrentPage = 1;
-      void getSupabaseClient().then((supabase) => loadComedorRows(supabase));
-    });
-    comedorPageSize?.addEventListener("change", () => {
-      comedorRowsPerPage = Number(comedorPageSize.value);
-      comedorCurrentPage = 1;
-      void getSupabaseClient().then((supabase) => loadComedorRows(supabase));
-    });
-    comedorPreviousPage?.addEventListener("click", () => {
-      comedorCurrentPage -= 1;
-      void getSupabaseClient().then((supabase) => loadComedorRows(supabase));
-    });
-    comedorNextPage?.addEventListener("click", () => {
-      comedorCurrentPage += 1;
-      void getSupabaseClient().then((supabase) => loadComedorRows(supabase));
-    });
-    comedorTableBody?.addEventListener("change", (event) => {
-      const checkbox = event.target.closest(".comedor-checkbox");
-      if (!checkbox) {
-        return;
-      }
-
-      checkbox.disabled = true;
-      void updateStudentComedor(
-        checkbox.dataset.comedorCodigoPersona,
-        checkbox.dataset.comedorCentro,
-        checkbox.checked
-      ).then((success) => {
-        if (!success) {
-          checkbox.checked = !checkbox.checked;
-        }
-        checkbox.disabled = false;
-      });
-    });
     availabilityFiltersForm?.addEventListener("input", () => {
       availabilityCurrentPage = 1;
       void loadAvailabilityRows();
@@ -8166,20 +7806,6 @@
     assignmentEditForm.addEventListener("submit", (event) => {
       event.preventDefault();
       void saveAssignmentWeek(getSelectedAssignmentPersonalIds());
-    });
-    neeTableBody.addEventListener("change", (event) => {
-      const checkbox = event.target.closest(".nee-checkbox");
-      if (!checkbox) {
-        return;
-      }
-
-      checkbox.disabled = true;
-      void updateStudentNee(checkbox.dataset.codigoPersona, checkbox.checked).then((success) => {
-        if (!success) {
-          checkbox.checked = !checkbox.checked;
-          checkbox.disabled = false;
-        }
-      });
     });
     document.querySelectorAll("[data-attendance-sort-field]").forEach((button) => {
       button.addEventListener("click", () => {

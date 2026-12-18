@@ -11,8 +11,6 @@
   const MODULE_TAB_TARGETS = new Set([
     "alumnado",
     "asistencia",
-    "nee",
-    "comedor",
     "actividades",
   ]);
   const EMBED_MODE = new URLSearchParams(window.location.search).get("embed") === "1";
@@ -171,24 +169,6 @@
   const lectivoReportTableBody = document.querySelector("#lectivo-report-table-body");
   const lectivoReportPdfButton = document.querySelector("#lectivo-report-pdf-button");
   const lectivoReportExcelButton = document.querySelector("#lectivo-report-excel-button");
-  const neeFiltersForm = document.querySelector("#nee-filters-form");
-  const filterNeeAlumnado = document.querySelector("#filter-nee-alumnado");
-  const clearNeeFilterButton = document.querySelector("#clear-nee-filter-button");
-  const neeSummary = document.querySelector("#nee-summary");
-  const neeTableBody = document.querySelector("#nee-table-body");
-  const neePaginationSummary = document.querySelector("#nee-pagination-summary");
-  const neePageSize = document.querySelector("#nee-page-size");
-  const neePreviousPage = document.querySelector("#nee-previous-page");
-  const neeNextPage = document.querySelector("#nee-next-page");
-  const comedorFiltersForm = document.querySelector("#comedor-filters-form");
-  const filterComedorCentro = document.querySelector("#filter-comedor-centro");
-  const filterComedorAlumnado = document.querySelector("#filter-comedor-alumnado");
-  const comedorSummary = document.querySelector("#comedor-summary");
-  const comedorTableBody = document.querySelector("#comedor-table-body");
-  const comedorPaginationSummary = document.querySelector("#comedor-pagination-summary");
-  const comedorPageSize = document.querySelector("#comedor-page-size");
-  const comedorPreviousPage = document.querySelector("#comedor-previous-page");
-  const comedorNextPage = document.querySelector("#comedor-next-page");
   const activitiesSummary = document.querySelector("#activities-summary");
   const activityForm = document.querySelector("#activity-form");
   const activityPersonal = document.querySelector("#activity-personal");
@@ -209,64 +189,28 @@
   const activitiesTableBody = document.querySelector("#activities-table-body");
   const refreshActivitiesButton = document.querySelector("#refresh-activities-button");
   const activitiesOverlapButton = document.querySelector("#activities-overlap-button");
-  const openActivitiesReportButton = document.querySelector("#open-activities-report-button");
-  const openActivitiesPersonalReportButton = document.querySelector(
-    "#open-activities-personal-report-button"
+  const openActivitiesGroupedReportButton = document.querySelector(
+    "#open-activities-grouped-report-button"
   );
-  const openActivitiesScheduleReportButton = document.querySelector(
-    "#open-activities-schedule-report-button"
+  const pdfActivitiesGroupedReportButton = document.querySelector(
+    "#pdf-activities-grouped-report-button"
   );
-  const downloadActivitiesScheduleReportPdfButton = document.querySelector(
-    "#download-activities-schedule-report-pdf-button"
+  const closeActivitiesGroupedReportButton = document.querySelector(
+    "#close-activities-grouped-report-button"
   );
-  const closeActivitiesScheduleReportButton = document.querySelector(
-    "#close-activities-schedule-report-button"
+  const activitiesGroupedReportBackdrop = document.querySelector(
+    "#activities-grouped-report-backdrop"
   );
-  const activitiesScheduleReportBackdrop = document.querySelector(
-    "#activities-schedule-report-backdrop"
+  const activitiesGroupedReportPanel = document.querySelector("#activities-grouped-report-panel");
+  const activitiesGroupedReportSummary = document.querySelector(
+    "#activities-grouped-report-summary"
   );
-  const activitiesScheduleReportPanel = document.querySelector(
-    "#activities-schedule-report-panel"
+  const activitiesGroupedReportContent = document.querySelector(
+    "#activities-grouped-report-content"
   );
-  const activitiesScheduleReportSummary = document.querySelector(
-    "#activities-schedule-report-summary"
+  const activitiesGroupLevelSelects = Array.from(
+    document.querySelectorAll("[data-activities-group-level]")
   );
-  const activitiesScheduleReportContent = document.querySelector(
-    "#activities-schedule-report-content"
-  );
-  const activitiesScheduleReportImageButton = document.querySelector(
-    "#activities-schedule-report-image-button"
-  );
-  const activitiesScheduleReportImagePanel = document.querySelector(
-    "#activities-schedule-report-image-panel"
-  );
-  const activitiesScheduleReportImageBackdrop = document.querySelector(
-    "#activities-schedule-report-image-backdrop"
-  );
-  const closeActivitiesScheduleReportImageButton = document.querySelector(
-    "#close-activities-schedule-report-image-button"
-  );
-  const copyActivitiesScheduleReportImageButton = document.querySelector(
-    "#copy-activities-schedule-report-image-button"
-  );
-  const downloadActivitiesScheduleReportImageButton = document.querySelector(
-    "#download-activities-schedule-report-image-button"
-  );
-  const activitiesScheduleReportImagePreview = document.querySelector(
-    "#activities-schedule-report-image-preview"
-  );
-  const closeActivitiesReportButton = document.querySelector("#close-activities-report-button");
-  const downloadActivitiesReportPdfButton = document.querySelector(
-    "#download-activities-report-pdf-button"
-  );
-  const downloadActivitiesReportExcelButton = document.querySelector(
-    "#download-activities-report-excel-button"
-  );
-  const activitiesReportBackdrop = document.querySelector("#activities-report-backdrop");
-  const activitiesReportPanel = document.querySelector("#activities-report-panel");
-  const activitiesReportTitle = document.querySelector("#activities-report-title");
-  const activitiesReportSummary = document.querySelector("#activities-report-summary");
-  const activitiesReportContent = document.querySelector("#activities-report-content");
   const activitiesFiltersForm = document.querySelector("#activities-filters-form");
   const filterActivityContrato = document.querySelector("#filter-activity-contrato");
   const filterActivityPuesto = document.querySelector("#filter-activity-puesto");
@@ -385,14 +329,6 @@
   let attendanceCurrentPage = 1;
   let attendanceRowsPerPage = Number(attendancePageSize?.value || 50);
   let attendanceSort = { field: "alumnado", direction: "asc" };
-  let neeRows = [];
-  let neeTotalCount = 0;
-  let neeCurrentPage = 1;
-  let neeRowsPerPage = Number(neePageSize?.value || 50);
-  let comedorRows = [];
-  let comedorTotalCount = 0;
-  let comedorCurrentPage = 1;
-  let comedorRowsPerPage = Number(comedorPageSize?.value || 50);
   let activityCatalogsLoaded = false;
   let activityAllPersonalRows = [];
   let activityPersonalRows = [];
@@ -422,8 +358,6 @@
   let activitiesRecordsSelectionMode = false;
   let selectedActivityRecordGeneratorIds = new Set();
   let activitiesRecordsEstimateVersion = 0;
-  let lastActivitiesReportGroups = [];
-  let currentActivitiesReportMode = "installation";
   let activitiesSort = [
     { field: "fechas", direction: "desc" },
     { field: "horario", direction: "asc" },
@@ -626,19 +560,6 @@
     turno_3: "Turno 3",
     tarde: "Tarde",
   };
-  const ACTIVITY_REPORT_WEEKS = [
-    { label: "22/06-28/06", start: "2026-06-22", end: "2026-06-28" },
-    { label: "29/06-05/07", start: "2026-06-29", end: "2026-07-05" },
-    { label: "06/07-12/07", start: "2026-07-06", end: "2026-07-12" },
-    { label: "13/07-19/07", start: "2026-07-13", end: "2026-07-19" },
-    { label: "20/07-26/07", start: "2026-07-20", end: "2026-07-26" },
-    { label: "27/07-02/08", start: "2026-07-27", end: "2026-08-02" },
-    { label: "03/08-09/08", start: "2026-08-03", end: "2026-08-09" },
-    { label: "10/08-16/08", start: "2026-08-10", end: "2026-08-16" },
-    { label: "17/08-23/08", start: "2026-08-17", end: "2026-08-23" },
-    { label: "24/08-30/08", start: "2026-08-24", end: "2026-08-30" },
-    { label: "31/08-06/09", start: "2026-08-31", end: "2026-09-06" },
-  ];
   const STUDENT_AGE_REPORT_COLUMNS = [
     { key: "lt4", label: "< 4 años" },
     { key: "4", label: "4 años" },
@@ -761,16 +682,6 @@
       return;
     }
 
-    if (target === "nee") {
-      await loadNeeRows(supabase);
-      return;
-    }
-
-    if (target === "comedor") {
-      await loadComedorPanel(supabase);
-      return;
-    }
-
     if (target === "actividades") {
       await loadActivityCatalogs();
       await loadActivities();
@@ -819,22 +730,6 @@
     attendancePaginationSummary.textContent = `Pagina ${attendanceCurrentPage} de ${totalPages}`;
   }
 
-  function updateNeePagination() {
-    const totalPages = Math.max(1, Math.ceil(neeTotalCount / neeRowsPerPage));
-    neeCurrentPage = Math.min(Math.max(1, neeCurrentPage), totalPages);
-    neePreviousPage.disabled = neeCurrentPage <= 1;
-    neeNextPage.disabled = neeCurrentPage >= totalPages;
-    neePaginationSummary.textContent = `Pagina ${neeCurrentPage} de ${totalPages}`;
-  }
-
-  function updateComedorPagination() {
-    const totalPages = Math.max(1, Math.ceil(comedorTotalCount / comedorRowsPerPage));
-    comedorCurrentPage = Math.min(Math.max(1, comedorCurrentPage), totalPages);
-    comedorPreviousPage.disabled = comedorCurrentPage <= 1;
-    comedorNextPage.disabled = comedorCurrentPage >= totalPages;
-    comedorPaginationSummary.textContent = `Pagina ${comedorCurrentPage} de ${totalPages}`;
-  }
-
   function renderStudentGroupOptions(selectedValue = "") {
     return [`<option value="">Sin grupo</option>`]
       .concat(
@@ -871,6 +766,7 @@
       !filters.centro
         ? {
             field: "centro",
+            cls: "col-centro",
             label: "Centro",
             render: (row) => escapeHtml(row.centro),
           }
@@ -878,17 +774,20 @@
       !filters.semana
         ? {
             field: "semana",
+            cls: "col-semana",
             label: "Semana",
             render: (row) => escapeHtml(row.semana),
           }
         : null,
       {
         field: "edad",
+        cls: "col-edad",
         label: "Edad",
         render: (row) => escapeHtml(formatStudentAge(row)),
       },
       {
         field: "grupo",
+        cls: "col-grupo",
         label: "Grupo",
         render: (row) => `
           <select
@@ -903,6 +802,7 @@
       },
       {
         field: "alumnado",
+        cls: "col-alumnado",
         label: "Alumnado",
         render: (row) => {
           const age = formatStudentAge(row);
@@ -935,6 +835,7 @@
       },
       {
         field: "comedor",
+        cls: "col-comedor",
         label: "Comedor",
         render: (row) => `
           <input
@@ -949,21 +850,39 @@
       },
       {
         field: null,
+        cls: "col-nee",
+        label: "NEE",
+        render: (row) => `
+          <input
+            class="student-inline-checkbox student-nee-checkbox"
+            type="checkbox"
+            data-codigo-persona="${escapeHtml(row.codigo_persona)}"
+            ${String(row.nee ?? "").trim() ? "checked" : ""}
+            aria-label="NEE para ${escapeHtml(row.alumnado)}"
+          />
+        `,
+      },
+      {
+        field: null,
+        cls: "col-auth",
         label: "Irse solo/a",
-        render: (row) => renderAuthorizationCell(row.autoriza_se_va_solo),
+        render: (row) => renderAuthorizationCell(row, "autoriza_se_va_solo"),
       },
       {
         field: null,
+        cls: "col-auth",
         label: "Salidas",
-        render: (row) => renderAuthorizationCell(row.autoriza_salidas_centro),
+        render: (row) => renderAuthorizationCell(row, "autoriza_salidas_centro"),
       },
       {
         field: null,
+        cls: "col-auth",
         label: "Fotos y vídeos",
-        render: (row) => renderAuthorizationCell(row.autoriza_imagenes),
+        render: (row) => renderAuthorizationCell(row, "autoriza_imagenes"),
       },
       {
         field: null,
+        cls: "col-acciones",
         label: "Acciones",
         render: (row) => `
           <button class="compact-button tooltip-button" type="button" aria-label="Editar alumno" data-edit-student="${escapeHtml(row.id)}">
@@ -979,11 +898,11 @@
           ${columns
             .map((column) => {
               if (!column.field) {
-                return `<th>${escapeHtml(column.label)}</th>`;
+                return `<th class="${column.cls || ""}">${escapeHtml(column.label)}</th>`;
               }
 
               return `
-                <th>
+                <th class="${column.cls || ""}">
                   <button class="sort-button" type="button" data-student-sort-field="${escapeHtml(column.field)}">
                     ${escapeHtml(column.label)}
                   </button>
@@ -1006,11 +925,20 @@
       .map(
         (row) => `
           <tr>
-            ${columns.map((column) => `<td>${column.render(row)}</td>`).join("")}
+            ${columns.map((column) => `<td class="${column.cls || ""}">${column.render(row)}</td>`).join("")}
           </tr>
         `
       )
       .join("");
+    studentsTableBody
+      .querySelectorAll('input[data-sin-formulario="1"]')
+      .forEach((input) => {
+        input.indeterminate = true;
+        input.addEventListener("change", () => {
+          input.indeterminate = false;
+          input.dataset.sinFormulario = "0";
+        });
+      });
   }
 
   function createEmptyWeeklySummary() {
@@ -1331,16 +1259,6 @@
     renderSelectOptions(filterCentro, centros, "Todos los centros");
     renderSelectOptions(filterSemana, semanas, "Todas las semanas");
     renderMultiSelectOptions(filterEdad, ageValues, "Todas las edades");
-  }
-
-  function renderComedorFilterOptionRows(optionRows) {
-    const centros = optionRows
-      .filter((row) => row.option_type === "centro")
-      .map((row) => String(row.option_value ?? "").trim())
-      .filter(Boolean)
-      .sort((a, b) => a.localeCompare(b, "es", { sensitivity: "base" }));
-
-    renderSelectOptions(filterComedorCentro, centros, "Todos los centros");
   }
 
   function renderStudentBulkOptionRows(optionRows) {
@@ -2783,117 +2701,6 @@
     }).format(date);
   }
 
-  function buildNeeRows() {
-    const byStudent = new Map();
-
-    studentRows.forEach((row) => {
-      const personCode = String(row.codigo_persona ?? "").trim();
-      const studentName = String(row.alumnado ?? "").trim() || "Sin nombre";
-      const key = personCode || studentName;
-      const hasNee = Boolean(String(row.nee ?? "").trim());
-
-      if (!byStudent.has(key)) {
-        byStudent.set(key, {
-          codigoPersona: personCode,
-          alumnado: studentName,
-          nee: hasNee,
-        });
-        return;
-      }
-
-      const existing = byStudent.get(key);
-      existing.nee = existing.nee || hasNee;
-    });
-
-    neeRows = Array.from(byStudent.values()).sort((a, b) => {
-      if (a.nee !== b.nee) {
-        return a.nee ? -1 : 1;
-      }
-
-      return a.alumnado.localeCompare(b.alumnado, "es", { sensitivity: "base" });
-    });
-  }
-
-  function renderNeeTable() {
-    if (!studentRows.length) {
-      neeSummary.textContent = "Sin datos cargados.";
-      neeTableBody.innerHTML =
-        '<tr><td colspan="2" class="empty-state">No hay alumnado para mostrar.</td></tr>';
-      return;
-    }
-
-    const search = normalizeText(filterNeeAlumnado.value);
-    const rows = neeRows.filter((row) => !search || normalizeText(row.alumnado).includes(search));
-    const neeTotal = neeRows.filter((row) => row.nee).length;
-
-    neeSummary.textContent = `${rows.length} alumnos mostrados de ${neeRows.length}. ${neeTotal} marcados como NEE.`;
-
-    if (!rows.length) {
-      neeTableBody.innerHTML =
-        '<tr><td colspan="2" class="empty-state">No hay alumnado con esa busqueda.</td></tr>';
-      return;
-    }
-
-    neeTableBody.innerHTML = rows
-      .map(
-        (row) => `
-          <tr>
-            <td>${escapeHtml(row.alumnado)}</td>
-            <td class="nee-check-cell">
-              <input
-                class="nee-checkbox"
-                type="checkbox"
-                data-codigo-persona="${escapeHtml(row.codigoPersona)}"
-                ${row.nee ? "checked" : ""}
-                aria-label="Marcar NEE para ${escapeHtml(row.alumnado)}"
-              />
-            </td>
-          </tr>
-        `
-      )
-      .join("");
-  }
-
-  function renderNeeRows(rows) {
-    neeRows = rows.map((row) => ({
-      codigoPersona: String(row.codigo_persona ?? "").trim(),
-      alumnado: String(row.alumnado ?? "").trim() || "Sin nombre",
-      nee: Boolean(row.nee),
-    }));
-
-    neeTotalCount = Number(rows[0]?.total_count) || neeRows.length;
-    const neeTotal = neeRows.filter((row) => row.nee).length;
-    neeSummary.textContent = `${neeRows.length} alumnos mostrados de ${neeTotalCount}. ${neeTotal} marcados como NEE en esta pagina.`;
-
-    if (!neeRows.length) {
-      neeTotalCount = 0;
-      neeTableBody.innerHTML =
-        '<tr><td colspan="2" class="empty-state">No hay alumnado con esa busqueda.</td></tr>';
-      updateNeePagination();
-      return;
-    }
-
-    neeTableBody.innerHTML = neeRows
-      .map(
-        (row) => `
-          <tr>
-            <td>${escapeHtml(row.alumnado)}</td>
-            <td class="nee-check-cell">
-              <input
-                class="nee-checkbox"
-                type="checkbox"
-                data-codigo-persona="${escapeHtml(row.codigoPersona)}"
-                ${row.nee ? "checked" : ""}
-                aria-label="Marcar NEE para ${escapeHtml(row.alumnado)}"
-              />
-            </td>
-          </tr>
-        `
-      )
-      .join("");
-    updateNeePagination();
-  }
-
   async function updateStudentNee(codigoPersona, isNee) {
     if (!codigoPersona) {
       setStatus("No se pudo actualizar NEE: falta el codigo de persona.", "error");
@@ -2938,104 +2745,12 @@
 
       await Promise.all([
         applyStudentFilters(),
-        loadNeeRows(supabase),
         loadWeeklySummary(supabase),
       ]);
       setStatus(isNee ? "Alumno marcado como NEE." : "Marca NEE retirada.", "success");
       return true;
     } catch (error) {
       setStatus(`No se pudo actualizar NEE: ${error.message}`, "error");
-      return false;
-    }
-  }
-
-  function renderComedorRows(rows) {
-    comedorRows = rows.map((row) => ({
-      codigoPersona: String(row.codigo_persona ?? "").trim(),
-      centro: String(row.centro ?? "").trim() || "Sin centro",
-      alumnado: String(row.alumnado ?? "").trim() || "Sin nombre",
-      comedor: Boolean(row.comedor),
-    }));
-
-    comedorTotalCount = Number(rows[0]?.total_count) || comedorRows.length;
-    const comedorTotal = comedorRows.filter((row) => row.comedor).length;
-    comedorSummary.textContent = `${comedorRows.length} alumnos mostrados de ${comedorTotalCount}. ${comedorTotal} con comedor en esta pagina.`;
-
-    if (!comedorRows.length) {
-      comedorTotalCount = 0;
-      comedorTableBody.innerHTML =
-        '<tr><td colspan="3" class="empty-state">No hay alumnado con esos filtros.</td></tr>';
-      updateComedorPagination();
-      return;
-    }
-
-    comedorTableBody.innerHTML = comedorRows
-      .map(
-        (row) => `
-          <tr>
-            <td>${escapeHtml(row.centro)}</td>
-            <td>${escapeHtml(row.alumnado)}</td>
-            <td class="nee-check-cell">
-              <input
-                class="comedor-checkbox"
-                type="checkbox"
-                data-comedor-codigo-persona="${escapeHtml(row.codigoPersona)}"
-                data-comedor-centro="${escapeHtml(row.centro)}"
-                ${row.comedor ? "checked" : ""}
-                aria-label="Marcar comedor para ${escapeHtml(row.alumnado)}"
-              />
-            </td>
-          </tr>
-        `
-      )
-      .join("");
-    updateComedorPagination();
-  }
-
-  async function updateStudentComedor(codigoPersona, centro, comedor) {
-    if (!codigoPersona) {
-      setStatus("No se pudo actualizar comedor: falta el codigo de persona.", "error");
-      return false;
-    }
-
-    try {
-      const supabase = await getSupabaseClient();
-      const { data, error } = await supabase.rpc("set_concilia_comedor", {
-        p_codigo_persona: codigoPersona,
-        p_centro: centro || null,
-        p_comedor: comedor,
-      });
-
-      if (error) {
-        throw error;
-      }
-
-      if (!Number(data)) {
-        throw new Error("no se encontraron registros visibles para ese alumno.");
-      }
-
-      studentRows.forEach((row) => {
-        const samePerson = String(row.codigo_persona ?? "").trim() === String(codigoPersona).trim();
-        const rowCentro = String(row.centro ?? "").trim() || "Sin centro";
-        const sameCentro = !centro || rowCentro === centro;
-        if (samePerson && sameCentro) {
-          row.comedor = Boolean(comedor);
-        }
-      });
-
-      await Promise.all([
-        applyStudentFilters(),
-        loadComedorRows(supabase),
-      ]);
-      setStatus(
-        comedor
-          ? "Alumno marcado con comedor en todas sus semanas."
-          : "Comedor retirado en todas sus semanas.",
-        "success"
-      );
-      return true;
-    } catch (error) {
-      setStatus(`No se pudo actualizar comedor: ${error.message}`, "error");
       return false;
     }
   }
@@ -3645,12 +3360,8 @@
     renderActivitiesTable();
     syncActivitiesBulkAssignmentUi();
 
-    if (!activitiesReportPanel.classList.contains("hidden")) {
-      renderActivitiesReport();
-    }
-
-    if (!activitiesScheduleReportPanel?.classList.contains("hidden")) {
-      renderActivitiesScheduleReportPreview();
+    if (!activitiesGroupedReportPanel?.classList.contains("hidden")) {
+      renderActivitiesGroupedReport();
     }
 
     void syncActivitiesHistorialPanel();
@@ -4291,320 +4002,215 @@
     );
   }
 
-  function getWorkedDaysInWeek(activity, week) {
-    const activityStart = parseDateValue(activity.fecha_inicio);
-    const activityEnd = parseDateValue(activity.fecha_fin);
-    const weekStart = parseDateValue(week.start);
-    const weekEnd = parseDateValue(week.end);
+  // --- Informe dinámico (botón Informes) ---
+  // Mismos datos que Informe horarios, con hasta tres niveles de agrupación.
+  // El campo por el que se agrupa sale de las columnas y pasa a la cabecera.
+  const ACTIVITY_GROUP_FIELDS = {
+    contrato: {
+      label: "Contrato",
+      key: (activity) => formatActivityContractServiceLabel(activity),
+      title: (activity) => formatActivityContractServiceLabel(activity),
+    },
+    personal: {
+      label: "Personal",
+      key: (activity) => String(activity.personal_id ?? activity.personal ?? ""),
+      title: (activity) => String(activity.personal || "Sin personal"),
+    },
+    instalacion: {
+      label: "Instalación",
+      key: (activity) => String(activity.instalacion || "").trim(),
+      title: (activity) => String(activity.instalacion || "").trim() || "Sin instalación",
+    },
+    puesto: {
+      label: "Puesto",
+      key: (activity) => String(activity.puesto || "").trim(),
+      title: (activity) => String(activity.puesto || "").trim() || "Sin puesto",
+    },
+  };
 
-    if (!activityStart || !activityEnd || activityEnd < weekStart || activityStart > weekEnd) {
-      return [];
-    }
+  const compareActivityText = (left, right) =>
+    String(left || "").localeCompare(String(right || ""), "es", { sensitivity: "base" });
 
-    const activityWeekdays = new Set((activity.dias_semana || []).map(Number));
-    const workedDays = [];
-    const from = activityStart > weekStart ? activityStart : weekStart;
-    const to = activityEnd < weekEnd ? activityEnd : weekEnd;
-
-    for (let current = new Date(from); current <= to; current = addDays(current, 1)) {
-      if (activityWeekdays.has(getSpanishWeekday(current))) {
-        workedDays.push(formatDateValue(current));
-      }
-    }
-
-    return workedDays;
+  function getActivityGroupingLevels() {
+    return activitiesGroupLevelSelects.map((select) => select.value).filter(Boolean);
   }
 
-  function getWeekBusinessDays(week) {
-    const weekStart = parseDateValue(week.start);
-    const weekEnd = parseDateValue(week.end);
-    const days = [];
-
-    for (let current = new Date(weekStart); current <= weekEnd; current = addDays(current, 1)) {
-      if (getSpanishWeekday(current) <= 5) {
-        days.push(formatDateValue(current));
-      }
-    }
-
-    return days;
-  }
-
-  function buildActivitiesReportGroupsByInstallation() {
-    const byInstallation = new Map();
-
-    filteredActivitiesRows.forEach((activity) => {
-      const installation = String(activity.instalacion || "Sin instalacion");
-      const person = String(activity.personal || "Sin personal");
-
-      if (!byInstallation.has(installation)) {
-        byInstallation.set(installation, new Map());
-      }
-
-      const people = byInstallation.get(installation);
-      if (!people.has(person)) {
-        people.set(
-          person,
-          ACTIVITY_REPORT_WEEKS.map(() => ({ workedDays: new Set(), hours: 0 }))
-        );
-      }
-
-      const personWeeks = people.get(person);
-      const dailyHours = getActivityDailyHours(activity);
-      ACTIVITY_REPORT_WEEKS.forEach((week, weekIndex) => {
-        const workedDays = getWorkedDaysInWeek(activity, week);
-        workedDays.forEach((day) => personWeeks[weekIndex].workedDays.add(day));
-        personWeeks[weekIndex].hours += workedDays.length * dailyHours;
+  // Un campo elegido en un nivel no se puede repetir en los otros.
+  function syncActivityGroupingOptions() {
+    const selected = activitiesGroupLevelSelects.map((select) => select.value);
+    activitiesGroupLevelSelects.forEach((select, index) => {
+      Array.from(select.options).forEach((option) => {
+        option.disabled =
+          Boolean(option.value) && selected.some((value, other) => other !== index && value === option.value);
       });
     });
-
-    return Array.from(byInstallation.entries()).sort(([left], [right]) =>
-      left.localeCompare(right, "es", { sensitivity: "base" })
-    );
   }
 
-  function buildActivitiesReportGroupsByPersonal() {
-    const byPerson = new Map();
-
-    filteredActivitiesRows.forEach((activity) => {
-      const personId = String(activity.personal_id ?? activity.personal ?? "sin-personal");
-
-      if (!byPerson.has(personId)) {
-        byPerson.set(personId, {
-          personalId: Number(activity.personal_id) || 0,
-          person: String(activity.personal || "Sin personal"),
-          dni: activity.dni || "",
-          fechaNacimiento: activity.fecha_nacimiento || "",
-          ss: activity.ss || "",
-          cuentaCorriente: activity.cuenta_corriente || "",
-          weeks: ACTIVITY_REPORT_WEEKS.map(() => ({ workedDays: new Set(), hours: 0 })),
-        });
-      }
-
-      const personData = byPerson.get(personId);
-      const dailyHours = getActivityDailyHours(activity);
-      ACTIVITY_REPORT_WEEKS.forEach((week, weekIndex) => {
-        const workedDays = getWorkedDaysInWeek(activity, week);
-        workedDays.forEach((day) => personData.weeks[weekIndex].workedDays.add(day));
-        personData.weeks[weekIndex].hours += workedDays.length * dailyHours;
-      });
-    });
-
-    return Array.from(byPerson.values()).sort(
-      (left, right) => Number(right.personalId) - Number(left.personalId)
-    );
-  }
-
-  function getReportWeekStatus(workedDays, requiredDays) {
-    const isComplete =
-      requiredDays.length > 0 && requiredDays.every((day) => workedDays.has(day));
-
-    if (isComplete) {
-      return "complete";
-    }
-
-    if (workedDays.size > 0) {
-      return "partial";
-    }
-
-    return "";
-  }
-
-  function buildPersonDetails(row) {
+  function getActivityPersonDetails(activity) {
     return [
-      row.ss ? `SS: ${row.ss}` : "",
-      row.dni ? `DNI: ${row.dni}` : "",
-      row.fechaNacimiento ? `Fecha nac.: ${formatDate(row.fechaNacimiento)}` : "",
-      row.cuentaCorriente ? `Cuenta: ${row.cuentaCorriente}` : "",
-    ]
-      .filter(Boolean)
-      .join("\n");
-  }
-
-  function buildPersonReportExcelLines(row) {
-    return [
-      row.person,
-      row.ss ? `SS: ${row.ss}` : "",
-      row.dni ? `DNI: ${row.dni}` : "",
-      row.fechaNacimiento ? `Fecha nac.: ${formatDate(row.fechaNacimiento)}` : "",
-      row.cuentaCorriente ? `Cuenta: ${row.cuentaCorriente}` : "",
+      activity.dni ? `DNI: ${activity.dni}` : "",
+      activity.ss ? `SS: ${activity.ss}` : "",
+      activity.fecha_nacimiento ? `Nacimiento: ${formatDate(activity.fecha_nacimiento)}` : "",
     ].filter(Boolean);
   }
 
-  function renderExcelMultilineCell(lines) {
-    return lines
-      .map((line) => escapeHtml(String(line)))
-      .join('<br style="mso-data-placement:same-cell;" />');
-  }
-
-  function buildWeekSummary(weeks, totals, weekBusinessDays) {
-    return weeks.map((weekData, weekIndex) => {
-      const status = getReportWeekStatus(weekData.workedDays, weekBusinessDays[weekIndex]);
-
-      if (status === "complete") {
-        totals[weekIndex].complete += 1;
-      } else if (status === "partial") {
-        totals[weekIndex].partial += 1;
+  // Los solapes se descuentan por persona, así que el total de un grupo es la
+  // suma de las horas semanales reales de cada persona que entra en él.
+  function getActivityRowsWeeklyHours(rows) {
+    const byPerson = new Map();
+    rows.forEach((activity) => {
+      const key = ACTIVITY_GROUP_FIELDS.personal.key(activity);
+      if (!byPerson.has(key)) {
+        byPerson.set(key, []);
       }
-      totals[weekIndex].hours += weekData.hours;
-
-      return { status, hours: weekData.hours };
+      byPerson.get(key).push(activity);
     });
+    return Array.from(byPerson.values()).reduce(
+      (total, personRows) => total + getActivityGroupWeeklyHours(personRows),
+      0
+    );
   }
 
-  function buildActivitiesReportViewModel(mode = currentActivitiesReportMode) {
-    const weekBusinessDays = ACTIVITY_REPORT_WEEKS.map(getWeekBusinessDays);
+  function sortActivityReportRows(rows) {
+    return [...rows].sort(
+      (left, right) =>
+        compareActivityText(left.personal, right.personal) ||
+        compareActivityText(left.contrato, right.contrato) ||
+        String(left.fecha_inicio || "").localeCompare(String(right.fecha_inicio || "")) ||
+        String(getActivityEarliestSchedule(left)?.hora_inicio || "").localeCompare(
+          String(getActivityEarliestSchedule(right)?.hora_inicio || "")
+        ) ||
+        compareActivityText(left.instalacion, right.instalacion)
+    );
+  }
 
-    if (mode === "personal") {
-      const totals = ACTIVITY_REPORT_WEEKS.map(() => ({ complete: 0, partial: 0, hours: 0 }));
-      const rows = buildActivitiesReportGroupsByPersonal().map((personData) => ({
-        personalId: personData.personalId,
-        person: personData.person,
-        dni: personData.dni,
-        fechaNacimiento: personData.fechaNacimiento,
-        ss: personData.ss,
-        cuentaCorriente: personData.cuentaCorriente,
-        details: buildPersonDetails(personData),
-        weeks: buildWeekSummary(personData.weeks, totals, weekBusinessDays),
-      }));
+  function getActivityGroupedReportColumns(levels) {
+    return [
+      { key: "contrato", label: "Contrato" },
+      { key: "personal", label: "Personal" },
+      { key: "instalacion", label: "Instalación" },
+      { key: "puesto", label: "Puesto" },
+      { key: "inicio", label: "Inicio" },
+      { key: "fin", label: "Fin" },
+      { key: "horario", label: "Horario" },
+      { key: "horas", label: "Horas", numeric: true },
+      { key: "horasSemana", label: "Total h. semana", numeric: true },
+    ].filter((column) => !levels.includes(column.key));
+  }
 
-      return rows.length ? [{ installation: "", rows, totals }] : [];
+  function renderActivityGroupedReportRow(activity, columns) {
+    const row = getActivityScheduleReportRow(activity);
+    const cells = columns
+      .map((column) => {
+        if (column.key === "personal") {
+          const details = getActivityPersonDetails(activity);
+          return `<td>${escapeHtml(ACTIVITY_GROUP_FIELDS.personal.title(activity))}${
+            details.length ? `<small>${escapeHtml(details.join(" · "))}</small>` : ""
+          }</td>`;
+        }
+        if (column.key === "horario") {
+          return `<td>${escapeHtml(row.horario)}${renderActivityOverlapBadge(activity)}</td>`;
+        }
+        return `<td class="${column.numeric ? "numeric-cell" : ""}">${escapeHtml(row[column.key])}</td>`;
+      })
+      .join("");
+    return `<tr class="${row.overlapInfo ? "activity-row-solape" : ""}">${cells}</tr>`;
+  }
+
+  // El informe aplanado, en el orden en que se pinta: cabecera de grupo y debajo lo que contiene.
+  function getActivityGroupedReportLines(rows, levels, depth = 0) {
+    if (depth >= levels.length) {
+      return sortActivityReportRows(rows).map((activity) => ({ type: "row", activity }));
     }
 
-    return buildActivitiesReportGroupsByInstallation().map(([installation, people]) => {
-      const totals = ACTIVITY_REPORT_WEEKS.map(() => ({ complete: 0, partial: 0, hours: 0 }));
-      const rows = Array.from(people.entries())
-        .sort(([left], [right]) => left.localeCompare(right, "es", { sensitivity: "base" }))
-        .map(([person, weeks]) => ({
-          person,
-          dni: "",
-          fechaNacimiento: "",
-          ss: "",
-          cuentaCorriente: "",
-          details: "",
-          weeks: buildWeekSummary(weeks, totals, weekBusinessDays),
-        }));
-
-      return { installation, rows, totals };
+    const field = ACTIVITY_GROUP_FIELDS[levels[depth]];
+    const groups = new Map();
+    rows.forEach((activity) => {
+      const key = field.key(activity);
+      if (!groups.has(key)) {
+        groups.set(key, { title: field.title(activity), rows: [] });
+      }
+      groups.get(key).rows.push(activity);
     });
+
+    return Array.from(groups.values())
+      .sort((left, right) => compareActivityText(left.title, right.title))
+      .flatMap((group) => [
+        {
+          type: "group",
+          depth,
+          label: field.label,
+          title: group.title,
+          details:
+            levels[depth] === "personal" ? getActivityPersonDetails(group.rows[0]).join(" · ") : "",
+          total: formatHours(getActivityRowsWeeklyHours(group.rows)),
+        },
+        ...getActivityGroupedReportLines(group.rows, levels, depth + 1),
+      ]);
   }
 
-  function renderActivitiesReport() {
-    const isPersonalReport = currentActivitiesReportMode === "personal";
-    const groups = buildActivitiesReportViewModel();
-    lastActivitiesReportGroups = groups;
+  function renderActivityGroupedReportLine(line, columns) {
+    if (line.type === "row") {
+      return renderActivityGroupedReportRow(line.activity, columns);
+    }
+    return `
+      <tr class="activities-group-row activities-group-row-${line.depth + 1}">
+        <th colspan="${columns.length - 1}" scope="rowgroup">
+          <span>${escapeHtml(line.label)}:</span> ${escapeHtml(line.title)}
+          ${line.details ? `<small>${escapeHtml(line.details)}</small>` : ""}
+        </th>
+        <td class="numeric-cell">${escapeHtml(line.total)}</td>
+      </tr>
+    `;
+  }
 
-    activitiesReportTitle.textContent = isPersonalReport
-      ? "Actividades por personal y semana"
-      : "Actividades por instalacion y semana";
-    activitiesReportSummary.textContent = `${filteredActivitiesRows.length} actividades filtradas. Verde: semana completa. Azul: semana parcial.`;
+  function renderActivitiesGroupedReport() {
+    syncActivityGroupingOptions();
+    const levels = getActivityGroupingLevels();
+    const total = filteredActivitiesRows.length;
+    activitiesGroupedReportSummary.textContent = `${total} actividad${
+      total === 1 ? "" : "es"
+    } con los filtros actuales del listado.`;
 
-    if (!groups.length) {
-      activitiesReportContent.innerHTML =
+    if (!total) {
+      activitiesGroupedReportContent.innerHTML =
         '<p class="empty-state">No hay actividades con los filtros actuales.</p>';
       return;
     }
 
-    activitiesReportContent.innerHTML = groups
-      .map((group) => {
-        const rows = group.rows
-          .map((row) => {
-            const cells = row.weeks
-              .map((week) => {
-                if (week.status === "complete") {
-                  return `<td class="report-week-cell complete">Completa<br /><span>${formatHours(
-                    week.hours
-                  )} h</span></td>`;
-                }
-
-                if (week.status === "partial") {
-                  return `<td class="report-week-cell partial">Parcial<br /><span>${formatHours(
-                    week.hours
-                  )} h</span></td>`;
-                }
-
-                return '<td class="report-week-cell"></td>';
-              })
-              .join("");
-
-            return `
-              <tr>
-                ${
-                  isPersonalReport
-                    ? `<td class="report-personal-id">${escapeHtml(row.personalId || "")}</td>`
-                    : ""
-                }
-                <th scope="row">
-                  ${escapeHtml(row.person)}
-                  ${
-                    row.details
-                      ? `<small>${escapeHtml(row.details).replaceAll("\n", "<br />")}</small>`
-                      : ""
-                  }
-                </th>
-                ${cells}
-              </tr>
-            `;
-          })
-          .join("");
-
-        const totalsRow = `
-          <tr class="report-totals-row">
-            ${isPersonalReport ? '<td class="report-personal-id"></td>' : ""}
-            <th scope="row">Totales</th>
-            ${group.totals
+    const columns = getActivityGroupedReportColumns(levels);
+    activitiesGroupedReportContent.innerHTML = `
+      <table class="activities-grouped-report-table">
+        <thead>
+          <tr>
+            ${columns
               .map(
-                (total) =>
-                  `<td>${total.complete} (${total.partial})<br /><span>${formatHours(
-                    total.hours
-                  )} h</span></td>`
+                (column) =>
+                  `<th class="${column.numeric ? "numeric-cell" : ""}">${escapeHtml(column.label)}</th>`
               )
               .join("")}
           </tr>
-        `;
-
-        return `
-          <section class="report-installation-section">
-            ${group.installation ? `<h3>${escapeHtml(group.installation)}</h3>` : ""}
-            <div class="table-wrap report-table-wrap">
-              <table class="activities-report-table">
-                <thead>
-                  <tr>
-                    ${isPersonalReport ? "<th>ID</th>" : ""}
-                    <th>Personal</th>
-                    ${ACTIVITY_REPORT_WEEKS.map(
-                      (week) => `<th>${escapeHtml(week.label)}</th>`
-                    ).join("")}
-                  </tr>
-                </thead>
-                <tbody>${rows}${totalsRow}</tbody>
-              </table>
-            </div>
-          </section>
-        `;
-      })
-      .join("");
+        </thead>
+        <tbody>
+          ${getActivityGroupedReportLines(filteredActivitiesRows, levels)
+            .map((line) => renderActivityGroupedReportLine(line, columns))
+            .join("")}
+          <tr class="report-totals-row">
+            <th colspan="${columns.length - 1}" scope="row">Total semanal</th>
+            <td class="numeric-cell">${escapeHtml(
+              formatHours(getActivityRowsWeeklyHours(filteredActivitiesRows))
+            )}</td>
+          </tr>
+        </tbody>
+      </table>
+    `;
   }
 
-  function openActivitiesReport(mode = "installation") {
-    currentActivitiesReportMode = mode;
-    renderActivitiesReport();
-    activitiesReportPanel.classList.remove("hidden");
-    activitiesReportBackdrop.classList.remove("hidden");
-  }
-
-  function closeActivitiesReport() {
-    activitiesReportPanel.classList.add("hidden");
-    activitiesReportBackdrop.classList.add("hidden");
-  }
-
-  async function downloadActivitiesReportPdf() {
+  // PDF del informe dinámico, con la misma agrupación que en pantalla. A4 apaisado.
+  async function previewActivitiesGroupedReportPdf() {
     try {
-      if (!lastActivitiesReportGroups.length) {
-        renderActivitiesReport();
-      }
-
-      if (!lastActivitiesReportGroups.length) {
-        setStatus("No hay datos filtrados para generar el PDF.", "error");
+      if (!filteredActivitiesRows.length) {
+        setStatus("No hay actividades filtradas para generar el PDF.", "error");
         return;
       }
 
@@ -4612,170 +4218,149 @@
       const doc = new jsPDF({ orientation: "landscape", unit: "mm", format: "a4" });
       const pageWidth = doc.internal.pageSize.getWidth();
       const pageHeight = doc.internal.pageSize.getHeight();
-      const margin = 10;
-      const rowHeight = 7;
-      const isPersonalReport = currentActivitiesReportMode === "personal";
-      const personReportRowHeight = isPersonalReport ? 19 : rowHeight;
-      const idWidth = isPersonalReport ? 10 : 0;
-      const personWidth = isPersonalReport ? 48 : 58;
-      const weekWidth =
-        (pageWidth - margin * 2 - personWidth - idWidth) / ACTIVITY_REPORT_WEEKS.length;
-      let y = margin;
+      const margin = 9;
+      const tableWidth = pageWidth - margin * 2;
+      const lineHeight = 3.2;
+      const levels = getActivityGroupingLevels();
+      const columns = getActivityGroupedReportColumns(levels);
+      // Anchos relativos: las columnas que quedan se reparten la hoja entera.
+      const weights = {
+        contrato: 45, personal: 52, instalacion: 52, puesto: 34, inicio: 17,
+        fin: 17, horario: 36, horas: 12, horasSemana: 22,
+      };
+      const totalWeight = columns.reduce((total, column) => total + weights[column.key], 0);
+      const widths = columns.map((column) => (weights[column.key] * tableWidth) / totalWeight);
+      let y = 12;
 
-      const ensureSpace = (neededHeight) => {
-        if (y + neededHeight <= pageHeight - margin) {
+      const setFont = (style, size) => {
+        doc.setFont("helvetica", style);
+        doc.setFontSize(size);
+      };
+      const cellX = (index) => margin + widths.slice(0, index).reduce((total, width) => total + width, 0);
+      const drawText = (text, index, top) => {
+        const right = columns[index].numeric;
+        doc.text(text, right ? cellX(index) + widths[index] - 1 : cellX(index) + 1, top, {
+          align: right ? "right" : "left",
+        });
+      };
+      const drawTableHeader = () => {
+        doc.setFillColor(236, 240, 244);
+        doc.rect(margin, y, tableWidth, 6, "F");
+        setFont("bold", 7);
+        columns.forEach((column, index) => drawText(column.label, index, y + 4));
+        y += 6;
+      };
+      const ensureSpace = (height) => {
+        if (y + height <= pageHeight - 10) {
+          return;
+        }
+        doc.addPage();
+        y = 10;
+        drawTableHeader();
+      };
+      const drawTotalBand = (label, total, fill, indent, details) => {
+        setFont("bold", 7.5);
+        const titleLines = doc.splitTextToSize(label, tableWidth - indent - 30);
+        const height = 2.5 + titleLines.length * lineHeight + (details ? lineHeight : 0);
+        doc.setFillColor(...fill);
+        doc.rect(margin, y, tableWidth, height, "F");
+        doc.text(titleLines, margin + 1 + indent, y + 3.6);
+        doc.text(total, pageWidth - margin - 1, y + 3.6, { align: "right" });
+        if (details) {
+          setFont("normal", 6.5);
+          doc.text(details, margin + 1 + indent, y + 3.6 + titleLines.length * lineHeight);
+        }
+        y += height;
+      };
+
+      setFont("bold", 13);
+      doc.text("Informe de actividades", margin, y);
+      setFont("normal", 8);
+      const grouping = levels.map((level) => ACTIVITY_GROUP_FIELDS[level].label).join(" > ");
+      doc.text(
+        `${filteredActivitiesRows.length} actividades filtradas${grouping ? ` · Agrupado por ${grouping}` : ""}`,
+        pageWidth - margin,
+        y,
+        { align: "right" }
+      );
+      y += 4;
+      drawTableHeader();
+
+      const fills = [[219, 230, 243], [233, 240, 248], [245, 248, 252]];
+      getActivityGroupedReportLines(filteredActivitiesRows, levels).forEach((line) => {
+        if (line.type === "group") {
+          // Que la cabecera de un grupo no se quede sola al pie de la página.
+          ensureSpace(22);
+          drawTotalBand(
+            `${line.label}: ${line.title}`,
+            line.total,
+            fills[line.depth],
+            line.depth * 4,
+            line.details
+          );
           return;
         }
 
-        doc.addPage();
-        y = margin;
-      };
-
-      const drawHeader = () => {
-        doc.setFont("helvetica", "bold");
-        doc.setFontSize(14);
-        doc.text(
-          currentActivitiesReportMode === "personal"
-            ? "Actividades por personal y semana"
-            : "Actividades por instalacion y semana",
-          margin,
-          y
-        );
-        y += 7;
-        doc.setFont("helvetica", "normal");
-        doc.setFontSize(9);
-        doc.text(
-          `${filteredActivitiesRows.length} actividades filtradas. Totales: completas (parciales) y horas.`,
-          margin,
-          y
-        );
-        y += 8;
-      };
-
-      const drawTableHeader = () => {
-        doc.setFont("helvetica", "bold");
-        doc.setFontSize(7);
-        if (isPersonalReport) {
-          doc.text("ID", margin, y);
-        }
-        doc.text("Personal", margin + idWidth, y);
-        ACTIVITY_REPORT_WEEKS.forEach((week, index) => {
-          doc.text(week.label, margin + idWidth + personWidth + weekWidth * index, y, {
-            maxWidth: weekWidth - 1,
-          });
-        });
-        y += rowHeight;
-      };
-
-      drawHeader();
-
-      lastActivitiesReportGroups.forEach((group) => {
-        ensureSpace(18);
-        if (group.installation) {
-          doc.setFont("helvetica", "bold");
-          doc.setFontSize(10);
-          doc.text(group.installation, margin, y, { maxWidth: pageWidth - margin * 2 });
-          y += rowHeight;
-        }
-        drawTableHeader();
-
-        group.rows.forEach((row) => {
-          ensureSpace(personReportRowHeight + 2);
-          doc.setFont("helvetica", "normal");
-          doc.setFontSize(7);
-          if (isPersonalReport) {
-            doc.text(String(row.personalId || ""), margin, y, { maxWidth: idWidth - 1 });
+        const activity = line.activity;
+        const row = getActivityScheduleReportRow(activity);
+        setFont("normal", 7);
+        const cells = columns.map((column, index) => {
+          let text = row[column.key];
+          if (column.key === "personal") {
+            text = [ACTIVITY_GROUP_FIELDS.personal.title(activity), ...getActivityPersonDetails(activity)].join("\n");
+          } else if (column.key === "horario" && row.overlapInfo) {
+            text = `! ${row.horario}`;
           }
-          doc.text(row.person, margin + idWidth, y, { maxWidth: personWidth - 2 });
-          if (row.details) {
-            doc.setFontSize(6);
-            row.details.split("\n").forEach((detail, index) => {
-              doc.text(detail, margin + idWidth, y + 3 + index * 3, { maxWidth: personWidth - 2 });
-            });
-            doc.setFontSize(7);
-          }
-
-          row.weeks.forEach((week, index) => {
-            const x = margin + idWidth + personWidth + weekWidth * index;
-            if (week.status === "complete") {
-              doc.setFillColor(204, 238, 221);
-              doc.rect(x - 1, y - 5, weekWidth - 1, 6, "F");
-              doc.text(`Completa ${formatHours(week.hours)} h`, x, y, { maxWidth: weekWidth - 1 });
-            } else if (week.status === "partial") {
-              doc.setFillColor(216, 235, 255);
-              doc.rect(x - 1, y - 5, weekWidth - 1, 6, "F");
-              doc.text(`Parcial ${formatHours(week.hours)} h`, x, y, { maxWidth: weekWidth - 1 });
-            }
-          });
-          y += personReportRowHeight;
+          return doc.splitTextToSize(String(text || "-"), widths[index] - 2);
         });
-
-        ensureSpace(rowHeight + 4);
-        doc.setFont("helvetica", "bold");
-        doc.text("Totales", margin + idWidth, y);
-        group.totals.forEach((total, index) => {
-          doc.text(
-            `${total.complete} (${total.partial}) ${formatHours(total.hours)} h`,
-            margin + idWidth + personWidth + weekWidth * index,
-            y,
-            { maxWidth: weekWidth - 1 }
-          );
+        const height = 2.5 + Math.max(...cells.map((lines) => lines.length)) * lineHeight;
+        ensureSpace(height);
+        if (row.overlapInfo) {
+          doc.setFillColor(254, 226, 226);
+          doc.rect(margin, y, tableWidth, height, "F");
+        }
+        setFont("normal", 7);
+        cells.forEach((lines, index) => {
+          lines.forEach((text, lineIndex) => drawText(text, index, y + 3.4 + lineIndex * lineHeight));
         });
-        y += rowHeight + 4;
+        y += height;
+        doc.setDrawColor(224, 228, 234);
+        doc.line(margin, y, pageWidth - margin, y);
       });
 
-      const today = new Date().toISOString().slice(0, 10);
-      doc.save(
-        `informe-actividades-${
-          currentActivitiesReportMode === "personal" ? "personal-" : ""
-        }${today}.pdf`
+      ensureSpace(8);
+      drawTotalBand(
+        "Total semanal",
+        formatHours(getActivityRowsWeeklyHours(filteredActivitiesRows)),
+        fills[0],
+        0,
+        ""
       );
-      setStatus("PDF de informe de actividades generado correctamente.", "success");
+
+      const today = new Date().toISOString().slice(0, 10);
+      const pages = doc.getNumberOfPages();
+      for (let page = 1; page <= pages; page += 1) {
+        doc.setPage(page);
+        setFont("normal", 7);
+        doc.text(formatDate(today), margin, pageHeight - 5);
+        doc.text(`Página ${page} de ${pages}`, pageWidth - margin, pageHeight - 5, { align: "right" });
+      }
+
+      showPdfPreview(doc, `informe-actividades-${today}.pdf`, "Informe de actividades");
     } catch (error) {
       setStatus(`No se pudo generar el PDF: ${error?.message ?? "error desconocido"}`, "error");
     }
   }
 
-  function getActivityScheduleReportGroups() {
-    const byPerson = new Map();
+  function openActivitiesGroupedReport() {
+    renderActivitiesGroupedReport();
+    activitiesGroupedReportPanel?.classList.remove("hidden");
+    activitiesGroupedReportBackdrop?.classList.remove("hidden");
+  }
 
-    filteredActivitiesRows.forEach((activity) => {
-      const personId = String(activity.personal_id ?? activity.personal ?? "sin-personal");
-      if (!byPerson.has(personId)) {
-        byPerson.set(personId, {
-          personalId: Number(activity.personal_id) || 0,
-          person: String(activity.personal || "Sin personal"),
-          dni: activity.dni || "",
-          fechaNacimiento: activity.fecha_nacimiento || "",
-          ss: activity.ss || "",
-          rows: [],
-        });
-      }
-
-      byPerson.get(personId).rows.push(activity);
-    });
-
-    return Array.from(byPerson.values())
-      .map((group) => ({
-        ...group,
-        rows: group.rows.sort((left, right) =>
-          [
-            String(left.contrato || "").localeCompare(String(right.contrato || ""), "es", {
-              sensitivity: "base",
-            }),
-            String(left.fecha_inicio || "").localeCompare(String(right.fecha_inicio || "")),
-            String(getActivityEarliestSchedule(left)?.hora_inicio || "").localeCompare(
-              String(getActivityEarliestSchedule(right)?.hora_inicio || "")
-            ),
-            String(left.instalacion || "").localeCompare(String(right.instalacion || ""), "es", {
-              sensitivity: "base",
-            }),
-          ].find((result) => result !== 0) || 0
-        ),
-      }))
-      .sort((left, right) =>
-        String(left.person).localeCompare(String(right.person), "es", { sensitivity: "base" })
-      );
+  function closeActivitiesGroupedReport() {
+    activitiesGroupedReportPanel?.classList.add("hidden");
+    activitiesGroupedReportBackdrop?.classList.add("hidden");
   }
 
   function getActivityScheduleEntries(activity) {
@@ -5038,583 +4623,6 @@
       weeklyHours,
       overlapInfo: getActivityOverlapInfo(activity),
     };
-  }
-
-  function renderActivitiesScheduleReportPreview() {
-    const groups = getActivityScheduleReportGroups();
-    activitiesScheduleReportSummary.textContent = `${filteredActivitiesRows.length} actividades filtradas. Previsualizacion del informe antes de generar el PDF.`;
-
-    if (!groups.length) {
-      activitiesScheduleReportContent.innerHTML =
-        '<p class="empty-state">No hay actividades con los filtros actuales.</p>';
-      return;
-    }
-
-    activitiesScheduleReportContent.innerHTML = groups
-      .map((group) => {
-        const groupWeeklyTotal = getActivityGroupWeeklyHours(group.rows);
-        const personDetails = [
-          group.dni ? `DNI: ${group.dni}` : "",
-          group.ss ? `SS: ${group.ss}` : "",
-          group.fechaNacimiento ? `Nacimiento: ${formatDate(group.fechaNacimiento)}` : "",
-        ].filter(Boolean);
-        const rows = group.rows
-          .map((activity) => {
-            const row = getActivityScheduleReportRow(activity);
-            return `
-              <tr class="${row.overlapInfo ? "activity-row-solape" : ""}">
-                <td>${escapeHtml(row.contrato)}</td>
-                <td>${escapeHtml(row.inicio)}</td>
-                <td>${escapeHtml(row.fin)}</td>
-                <td>${escapeHtml(row.horario)}${
-                  row.overlapInfo
-                    ? ` <span class="activity-overlap-badge" title="${escapeHtml(row.overlapInfo.title)}">&#9888; Solape</span>`
-                    : ""
-                }</td>
-                <td>${escapeHtml(row.puesto)}</td>
-                <td>${escapeHtml(row.instalacion)}</td>
-                <td class="numeric-cell">${escapeHtml(row.horas)}</td>
-                <td class="numeric-cell">${escapeHtml(row.horasSemana)}</td>
-              </tr>
-            `;
-          })
-          .join("");
-
-        return `
-          <section class="activities-schedule-report-section">
-            <div class="activities-schedule-report-person">
-              <h3>${escapeHtml(group.person)}</h3>
-              ${personDetails.length ? `<p>${escapeHtml(personDetails.join("   "))}</p>` : ""}
-            </div>
-            <div class="table-wrap activities-schedule-report-table-wrap">
-              <table class="activities-schedule-report-table">
-                <thead>
-                  <tr>
-                    <th>Contrato</th>
-                    <th>Inicio</th>
-                    <th>Fin</th>
-                    <th>Horario</th>
-                    <th>Puesto</th>
-                    <th>Instalacion</th>
-                    <th>Horas</th>
-                    <th>H. Se</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  ${rows}
-                  <tr class="report-totals-row">
-                    <th colspan="7" scope="row">Total semanal</th>
-                    <td class="numeric-cell">${escapeHtml(formatHours(groupWeeklyTotal))}</td>
-                  </tr>
-                </tbody>
-              </table>
-            </div>
-          </section>
-        `;
-      })
-      .join("");
-  }
-
-  function openActivitiesScheduleReportPreview() {
-    renderActivitiesScheduleReportPreview();
-    activitiesScheduleReportPanel?.classList.remove("hidden");
-    activitiesScheduleReportBackdrop?.classList.remove("hidden");
-  }
-
-  function closeActivitiesScheduleReportPreview() {
-    activitiesScheduleReportPanel?.classList.add("hidden");
-    activitiesScheduleReportBackdrop?.classList.add("hidden");
-  }
-
-  async function downloadActivitiesScheduleReportPdf() {
-    try {
-      const groups = getActivityScheduleReportGroups();
-      if (!groups.length) {
-        setStatus("No hay actividades filtradas para generar el informe de horarios.", "error");
-        return;
-      }
-
-      const { jsPDF } = await getJsPdfClient();
-      const doc = new jsPDF({ orientation: "landscape", unit: "mm", format: "a4" });
-      const pageWidth = doc.internal.pageSize.getWidth();
-      const pageHeight = doc.internal.pageSize.getHeight();
-      const marginX = 9;
-      const marginTop = 10;
-      const marginBottom = 12;
-      const lineHeight = 4;
-      const headerHeight = 7;
-      const columns = [
-        { key: "contrato", label: "Contrato", width: 45 },
-        { key: "inicio", label: "Inicio", width: 18 },
-        { key: "fin", label: "Fin", width: 18 },
-        { key: "horario", label: "Horario", width: 30 },
-        { key: "puesto", label: "Puesto", width: 40 },
-        { key: "instalacion", label: "Instalacion", width: 86 },
-        { key: "horas", label: "Horas", width: 14 },
-        { key: "horasSemana", label: "H. Se", width: 15 },
-      ];
-      let y = marginTop;
-
-      const drawPageHeader = () => {
-        doc.setFont("helvetica", "bold");
-        doc.setFontSize(13);
-        doc.text("Horarios de actividades filtradas", marginX, y);
-        doc.setFont("helvetica", "normal");
-        doc.setFontSize(8);
-        doc.text(`${filteredActivitiesRows.length} actividades filtradas`, pageWidth - marginX, y, {
-          align: "right",
-        });
-        y += 7;
-      };
-
-      const drawTableHeader = () => {
-        let x = marginX;
-        doc.setFillColor(236, 240, 244);
-        doc.rect(marginX, y - 4.5, pageWidth - marginX * 2, headerHeight, "F");
-        doc.setFont("helvetica", "bold");
-        doc.setFontSize(7);
-        columns.forEach((column) => {
-          doc.text(column.label, x + 1, y, { maxWidth: column.width - 2 });
-          x += column.width;
-        });
-        y += headerHeight;
-      };
-
-      const ensureSpace = (neededHeight) => {
-        if (y + neededHeight <= pageHeight - marginBottom) {
-          return;
-        }
-        doc.addPage();
-        y = marginTop;
-        drawPageHeader();
-      };
-
-      const drawCell = (text, x, rowTop, width, maxLines = 2, align = "left") => {
-        const lines = doc.splitTextToSize(String(text || "-"), width - 2).slice(0, maxLines);
-        lines.forEach((line, index) => {
-          doc.text(line, align === "right" ? x + width - 1 : x + 1, rowTop + 4 + index * 3.4, {
-            maxWidth: width - 2,
-            align,
-          });
-        });
-      };
-
-      drawPageHeader();
-
-      groups.forEach((group) => {
-        const personDetails = [
-          group.dni ? `DNI: ${group.dni}` : "",
-          group.ss ? `SS: ${group.ss}` : "",
-          group.fechaNacimiento ? `Nacimiento: ${formatDate(group.fechaNacimiento)}` : "",
-        ].filter(Boolean);
-        ensureSpace(18);
-        doc.setFont("helvetica", "bold");
-        doc.setFontSize(9);
-        doc.text(group.person, marginX, y, { maxWidth: pageWidth - marginX * 2 });
-        if (personDetails.length) {
-          doc.setFont("helvetica", "normal");
-          doc.setFontSize(7);
-          doc.text(personDetails.join("   "), pageWidth - marginX, y, { align: "right" });
-        }
-        y += 5;
-        drawTableHeader();
-
-        const groupWeeklyTotal = getActivityGroupWeeklyHours(group.rows);
-        group.rows.forEach((activity) => {
-          const row = getActivityScheduleReportRow(activity);
-          const rowHeight = Math.max(
-            6,
-            Math.min(
-              13,
-              Math.max(
-                doc.splitTextToSize(String(row.contrato), columns[0].width - 2).length,
-                doc.splitTextToSize(String(row.puesto), columns[4].width - 2).length,
-                doc.splitTextToSize(String(row.instalacion), columns[5].width - 2).length
-              ) * lineHeight
-            )
-          );
-
-          ensureSpace(rowHeight + 2);
-          if (row.overlapInfo) {
-            doc.setFillColor(254, 226, 226);
-            doc.rect(marginX, y - 2, pageWidth - marginX * 2, rowHeight, "F");
-          }
-          doc.setDrawColor(224, 228, 234);
-          doc.line(marginX, y - 2, pageWidth - marginX, y - 2);
-          doc.setFont("helvetica", "normal");
-          doc.setFontSize(7);
-          let x = marginX;
-          columns.forEach((column) => {
-            const isNumeric = column.key === "horas" || column.key === "horasSemana";
-            const value =
-              column.key === "horario" && row.overlapInfo ? `⚠ ${row.horario}` : row[column.key];
-            drawCell(value, x, y - 1, column.width, 2, isNumeric ? "right" : "left");
-            x += column.width;
-          });
-          y += rowHeight;
-        });
-
-        ensureSpace(8);
-        doc.setFont("helvetica", "bold");
-        doc.setFontSize(7);
-        doc.text(`Total semanal: ${formatHours(groupWeeklyTotal)} h`, pageWidth - marginX, y, {
-          align: "right",
-        });
-        y += 8;
-      });
-
-      const pageCount = doc.getNumberOfPages();
-      const today = new Date().toISOString().slice(0, 10);
-      for (let page = 1; page <= pageCount; page += 1) {
-        doc.setPage(page);
-        doc.setFont("helvetica", "normal");
-        doc.setFontSize(7);
-        doc.text(formatDate(today), marginX, pageHeight - 5);
-        doc.text(`Pagina ${page} de ${pageCount}`, pageWidth - marginX, pageHeight - 5, {
-          align: "right",
-        });
-      }
-
-      doc.save(`informe-horarios-actividades-${today}.pdf`);
-      setStatus("PDF de horarios de actividades generado correctamente.", "success");
-    } catch (error) {
-      setStatus(
-        `No se pudo generar el informe de horarios: ${error?.message ?? "error desconocido"}`,
-        "error"
-      );
-    }
-  }
-
-  // Imagen del informe de horarios (mismo patron de copiar/descargar PNG que
-  // el informe individual de Registros): un canvas dibujado a mano, con una
-  // seccion de tabla por persona. Reutiliza layoutCanvasTableRows/canvasToBlob/
-  // triggerDownload de app.js (globales, ver getJsPdfClient un poco mas arriba
-  // para el mismo patron de dependencia cruzada entre ficheros).
-  let currentActivitiesScheduleReportImageCanvas = null;
-
-  function drawActivitiesScheduleReportImage(groups) {
-    const scale = 2;
-    const margin = 40;
-    const cellPadding = 10;
-    const lineHeight = 24;
-    const headerHeight = 40;
-    const minRowHeight = 44;
-    const titleHeight = 60;
-    const groupHeaderHeight = 62;
-    const totalRowHeight = 44;
-    const groupGap = 28;
-    const footerHeight = 40;
-
-    const columns = [
-      { key: "contrato", label: "Contrato", width: 300 },
-      { key: "inicio", label: "Inicio", width: 110 },
-      { key: "fin", label: "Fin", width: 110 },
-      { key: "horario", label: "Horario", width: 240 },
-      { key: "puesto", label: "Puesto", width: 240 },
-      { key: "instalacion", label: "Instalacion", width: 300 },
-      { key: "horas", label: "Horas", width: 100 },
-      { key: "horasSemana", label: "H. Se", width: 100 },
-    ];
-    const tableWidth = columns.reduce((sum, column) => sum + column.width, 0);
-    const canvasWidth = tableWidth + margin * 2;
-
-    const scratchCanvas = document.createElement("canvas");
-    const scratchContext = scratchCanvas.getContext("2d");
-    scratchContext.font = "18px Arial";
-    const layoutOptions = { lineHeight, cellPadding, minRowHeight };
-
-    const groupData = groups.map((group) => {
-      const reportRows = group.rows.map((activity) => getActivityScheduleReportRow(activity));
-      const cellRows = reportRows.map((row) => ({
-        contrato: row.contrato,
-        inicio: row.inicio,
-        fin: row.fin,
-        horario: row.overlapInfo ? `⚠ ${row.horario}` : row.horario,
-        puesto: row.puesto,
-        instalacion: row.instalacion,
-        horas: row.horas,
-        horasSemana: row.horasSemana,
-      }));
-      const rowLayouts = layoutCanvasTableRows(scratchContext, columns, cellRows, layoutOptions).map(
-        (layout, index) => ({ ...layout, highlight: Boolean(reportRows[index].overlapInfo) })
-      );
-      const personDetails = [
-        group.dni ? `DNI: ${group.dni}` : "",
-        group.ss ? `SS: ${group.ss}` : "",
-        group.fechaNacimiento ? `Nacimiento: ${formatDate(group.fechaNacimiento)}` : "",
-      ]
-        .filter(Boolean)
-        .join("   ");
-      const tableHeight =
-        headerHeight + rowLayouts.reduce((total, layout) => total + layout.rowHeight, 0) + totalRowHeight;
-      return {
-        person: group.person,
-        personDetails,
-        rowLayouts,
-        groupWeeklyTotal: getActivityGroupWeeklyHours(group.rows),
-        sectionHeight: groupHeaderHeight + tableHeight,
-      };
-    });
-
-    const canvasHeight =
-      titleHeight +
-      groupData.reduce((total, group) => total + group.sectionHeight + groupGap, 0) +
-      footerHeight;
-
-    const canvas = document.createElement("canvas");
-    canvas.width = canvasWidth * scale;
-    canvas.height = canvasHeight * scale;
-    const context = canvas.getContext("2d");
-    context.scale(scale, scale);
-
-    context.fillStyle = "#ffffff";
-    context.fillRect(0, 0, canvasWidth, canvasHeight);
-    context.fillStyle = "#001f54";
-    context.font = "bold 28px Arial";
-    context.fillText("Horarios de actividades", margin, 42);
-
-    let y = titleHeight;
-    groupData.forEach((group) => {
-      context.fillStyle = "#001f54";
-      context.font = "bold 22px Arial";
-      context.fillText(group.person, margin, y + 22);
-      if (group.personDetails) {
-        context.fillStyle = "#475569";
-        context.font = "16px Arial";
-        context.fillText(group.personDetails, margin, y + 44);
-      }
-      y += groupHeaderHeight;
-
-      let x = margin;
-      context.font = "bold 16px Arial";
-      columns.forEach((column) => {
-        context.fillStyle = "#e5e7eb";
-        context.fillRect(x, y, column.width, headerHeight);
-        context.strokeStyle = "#94a3b8";
-        context.strokeRect(x, y, column.width, headerHeight);
-        context.fillStyle = "#111827";
-        context.fillText(column.label, x + cellPadding, y + headerHeight - 13);
-        x += column.width;
-      });
-      y += headerHeight;
-
-      group.rowLayouts.forEach(({ cellLines, rowHeight, highlight }) => {
-        x = margin;
-        if (highlight) {
-          context.fillStyle = "#fee2e2";
-          context.fillRect(margin, y, tableWidth, rowHeight);
-        }
-        context.font = "16px Arial";
-        columns.forEach((column, columnIndex) => {
-          context.strokeStyle = "#d6dbe7";
-          context.strokeRect(x, y, column.width, rowHeight);
-          context.fillStyle = highlight ? "#991b1b" : "#001f54";
-          cellLines[columnIndex].forEach((line, lineIndex) => {
-            context.fillText(line, x + cellPadding, y + cellPadding + 16 + lineIndex * lineHeight);
-          });
-          x += column.width;
-        });
-        y += rowHeight;
-      });
-
-      context.fillStyle = "#f1f5f9";
-      context.fillRect(margin, y, tableWidth, totalRowHeight);
-      context.strokeStyle = "#94a3b8";
-      context.strokeRect(margin, y, tableWidth, totalRowHeight);
-      context.fillStyle = "#001f54";
-      context.font = "bold 18px Arial";
-      context.fillText("Total semanal", margin + cellPadding, y + 28);
-      context.fillText(
-        `${formatHours(group.groupWeeklyTotal)} h`,
-        margin + tableWidth - 110,
-        y + 28
-      );
-      y += totalRowHeight + groupGap;
-    });
-
-    context.fillStyle = "#64748b";
-    context.font = "14px Arial";
-    context.fillText(`Generado: ${new Date().toLocaleString("es-ES")}`, margin, canvasHeight - 12);
-
-    return canvas;
-  }
-
-  function showActivitiesScheduleReportImage() {
-    try {
-      const groups = getActivityScheduleReportGroups();
-      if (!groups.length) {
-        setStatus("No hay actividades filtradas para generar la imagen.", "error");
-        return;
-      }
-      currentActivitiesScheduleReportImageCanvas = drawActivitiesScheduleReportImage(groups);
-      if (activitiesScheduleReportImagePreview) {
-        activitiesScheduleReportImagePreview.src = currentActivitiesScheduleReportImageCanvas.toDataURL(
-          "image/png"
-        );
-      }
-      activitiesScheduleReportImagePanel?.classList.remove("hidden");
-      setStatus("Imagen del informe de horarios generada correctamente.", "success");
-    } catch (error) {
-      setStatus(error?.message || "No se pudo generar la imagen del informe.", "error");
-    }
-  }
-
-  function closeActivitiesScheduleReportImagePanel() {
-    activitiesScheduleReportImagePanel?.classList.add("hidden");
-  }
-
-  async function copyActivitiesScheduleReportImageToClipboard() {
-    try {
-      if (!currentActivitiesScheduleReportImageCanvas) {
-        throw new Error("Genera primero la imagen del informe.");
-      }
-      if (!navigator.clipboard || typeof window.ClipboardItem === "undefined") {
-        throw new Error("El navegador no permite copiar imagenes al portapapeles.");
-      }
-      const blob = await canvasToBlob(currentActivitiesScheduleReportImageCanvas);
-      await navigator.clipboard.write([new ClipboardItem({ "image/png": blob })]);
-      setStatus("Imagen copiada al portapapeles.", "success");
-    } catch (error) {
-      setStatus(error?.message || "No se pudo copiar la imagen.", "error");
-    }
-  }
-
-  async function downloadActivitiesScheduleReportImage() {
-    try {
-      if (!currentActivitiesScheduleReportImageCanvas) {
-        throw new Error("Genera primero la imagen del informe.");
-      }
-      const blob = await canvasToBlob(currentActivitiesScheduleReportImageCanvas);
-      triggerDownload(blob, `informe-horarios-actividades-${new Date().toISOString().slice(0, 10)}.png`);
-      setStatus("Imagen descargada correctamente.", "success");
-    } catch (error) {
-      setStatus(error?.message || "No se pudo descargar la imagen.", "error");
-    }
-  }
-
-  function downloadActivitiesReportExcel() {
-    if (!lastActivitiesReportGroups.length) {
-      renderActivitiesReport();
-    }
-
-    if (!lastActivitiesReportGroups.length) {
-      setStatus("No hay datos filtrados para generar el Excel.", "error");
-      return;
-    }
-
-    const excelRows = [];
-    const isPersonalReport = currentActivitiesReportMode === "personal";
-    const weekHeaders = ACTIVITY_REPORT_WEEKS.map((week) => week.label);
-
-    excelRows.push({
-      kind: "header",
-      cells: isPersonalReport ? ["ID", "Personal", ...weekHeaders] : ["Instalacion", "Personal", ...weekHeaders],
-    });
-
-    lastActivitiesReportGroups.forEach((group) => {
-      group.rows.forEach((row) => {
-        const weekCells = row.weeks.map((week) => {
-          if (week.status === "complete") {
-            return `Completa - ${formatHours(week.hours)} h`;
-          }
-
-          if (week.status === "partial") {
-            return `Parcial - ${formatHours(week.hours)} h`;
-          }
-
-          return "";
-        });
-
-        if (isPersonalReport) {
-          excelRows.push({
-            kind: "personal",
-            personalId: row.personalId || "",
-            personalLines: buildPersonReportExcelLines(row),
-            weekCells,
-          });
-          return;
-        }
-
-        excelRows.push({
-          kind: "data",
-          cells: [group.installation, row.person, ...weekCells],
-        });
-      });
-
-      excelRows.push({
-        kind: "data",
-        cells: isPersonalReport
-          ? [
-              "",
-              "Totales",
-              ...group.totals.map(
-                (total) => `${total.complete} (${total.partial}) - ${formatHours(total.hours)} h`
-              ),
-            ]
-          : [
-              group.installation,
-              "Totales",
-              ...group.totals.map(
-                (total) => `${total.complete} (${total.partial}) - ${formatHours(total.hours)} h`
-              ),
-            ],
-      });
-      excelRows.push({ kind: "spacer" });
-    });
-
-    const renderExcelCell = (cell) => escapeHtml(String(cell)).replaceAll("\n", "<br />");
-    const htmlRows = excelRows
-      .map((row) => {
-        if (row.kind === "spacer") {
-          return "<tr></tr>";
-        }
-
-        if (row.kind === "personal") {
-          return `<tr>
-            <td>${renderExcelCell(row.personalId)}</td>
-            <td style="vertical-align: top; white-space: normal;">${renderExcelMultilineCell(
-              row.personalLines
-            )}</td>
-            ${row.weekCells.map((cell) => `<td>${renderExcelCell(cell)}</td>`).join("")}
-          </tr>`;
-        }
-
-        return `<tr>${row.cells
-          .map((cell) => `<td>${renderExcelCell(cell)}</td>`)
-          .join("")}</tr>`;
-      })
-      .join("");
-    const workbook = `
-      <html xmlns:o="urn:schemas-microsoft-com:office:office"
-        xmlns:x="urn:schemas-microsoft-com:office:excel"
-        xmlns="http://www.w3.org/TR/REC-html40">
-        <head>
-          <meta charset="UTF-8" />
-          <!--[if gte mso 9]><xml><x:ExcelWorkbook><x:ExcelWorksheets><x:ExcelWorksheet>
-          <x:Name>Informe</x:Name>
-          <x:WorksheetOptions><x:DisplayGridlines/></x:WorksheetOptions>
-          </x:ExcelWorksheet></x:ExcelWorksheets></x:ExcelWorkbook></xml><![endif]-->
-          <style>
-            td { vertical-align: top; }
-            br { mso-data-placement: same-cell; }
-          </style>
-        </head>
-        <body>
-          <table>${htmlRows}</table>
-        </body>
-      </html>
-    `;
-    const blob = new Blob([workbook], { type: "application/vnd.ms-excel;charset=utf-8" });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement("a");
-    const today = new Date().toISOString().slice(0, 10);
-    link.href = url;
-    link.download = `informe-actividades-${isPersonalReport ? "personal-" : ""}${today}.xls`;
-    document.body.appendChild(link);
-    link.click();
-    link.remove();
-    URL.revokeObjectURL(url);
-    setStatus("Excel de informe de actividades generado correctamente.", "success");
   }
 
   function getActivityGeneratedDates(activity, options = {}) {
@@ -6555,10 +5563,19 @@
     return select?.value === "true" ? true : select?.value === "false" ? false : null;
   }
 
-  function renderAuthorizationCell(value) {
-    const text = value === true ? "Sí" : value === false ? "No" : "—";
-    const kind = value === true ? "yes" : value === false ? "no" : "none";
-    return `<span class="student-authorization student-authorization-${kind}">${text}</span>`;
+  // Casilla: marcada = sí, vacía = no, con raya = sin formulario (null). Se cambia desde el propio listado.
+  function renderAuthorizationCell(row, field) {
+    const value = row[field];
+    return `<input
+      class="student-inline-checkbox student-authorization-checkbox"
+      type="checkbox"
+      data-student-inline-id="${escapeHtml(row.id)}"
+      data-student-inline-field="${field}"
+      data-sin-formulario="${value == null ? "1" : "0"}"
+      ${value === true ? "checked" : ""}
+      title="${value == null ? "Sin formulario" : value ? "Sí" : "No"}"
+      aria-label="${escapeHtml(field)} para ${escapeHtml(row.alumnado)}"
+    />`;
   }
 
   function fillStudentForm(row) {
@@ -7248,7 +6265,7 @@
   }
 
   async function updateStudentInlineField(studentIdValue, field, value) {
-    if (!studentIdValue || !["comedor", "grupo"].includes(field)) {
+    if (!studentIdValue || !["comedor", "grupo", "autoriza_se_va_solo", "autoriza_salidas_centro", "autoriza_imagenes"].includes(field)) {
       setStatus("No se pudo actualizar el alumno: campo no valido.", "error");
       return false;
     }
@@ -7271,7 +6288,7 @@
       }
 
       setStatus(
-        field === "comedor" ? "Comedor actualizado para esta semana." : "Alumno actualizado.",
+        field === "comedor" ? "Comedor actualizado para esta semana." : field.startsWith("autoriza_") ? "Autorización actualizada." : "Alumno actualizado.",
         "success"
       );
       return true;
@@ -8570,50 +7587,6 @@
     setStatus("Excel de asistencia lectivo generado correctamente.", "success");
   }
 
-  async function loadNeeRows(supabase) {
-    const { data, error } = await supabase.rpc("get_concilia_nee_rows", {
-      p_alumnado: String(filterNeeAlumnado.value || "").trim() || null,
-      p_limit: neeRowsPerPage,
-      p_offset: (neeCurrentPage - 1) * neeRowsPerPage,
-    });
-    if (error) {
-      throw error;
-    }
-    renderNeeRows(data ?? []);
-  }
-
-  async function loadComedorFilterOptions(supabase) {
-    const { data, error } = await supabase.rpc("get_concilia_filter_options", {
-      p_centro: null,
-      p_semana: null,
-      p_alumnado: null,
-    });
-    if (error) {
-      throw error;
-    }
-    renderComedorFilterOptionRows(data ?? []);
-  }
-
-  async function loadComedorRows(supabase) {
-    const { data, error } = await supabase.rpc("get_concilia_comedor_rows", {
-      p_centro: String(filterComedorCentro?.value || "").trim() || null,
-      p_alumnado: String(filterComedorAlumnado?.value || "").trim() || null,
-      p_limit: comedorRowsPerPage,
-      p_offset: (comedorCurrentPage - 1) * comedorRowsPerPage,
-    });
-    if (error) {
-      throw error;
-    }
-    renderComedorRows(data ?? []);
-  }
-
-  async function loadComedorPanel(supabase) {
-    await Promise.all([
-      loadComedorFilterOptions(supabase),
-      loadComedorRows(supabase),
-    ]);
-  }
-
   async function fetchAllStudents(supabase) {
     const pageSize = 1000;
     const rows = [];
@@ -8852,7 +7825,6 @@
         loadStudentBulkOptions(supabase),
         loadWeeklySummary(supabase),
         loadAttendanceMatrix(supabase),
-        loadNeeRows(supabase),
       ]);
     } catch (error) {
       studentsSummary.textContent = "No se pudieron cargar los datos.";
@@ -8895,19 +7867,11 @@
       filteredStudentRows = [];
       studentsTotalCount = 0;
       attendanceTotalCount = 0;
-      neeTotalCount = 0;
-      comedorRows = [];
-      comedorTotalCount = 0;
       studentsCurrentPage = 1;
       attendanceCurrentPage = 1;
-      neeCurrentPage = 1;
-      comedorCurrentPage = 1;
       renderStudentsTable();
       renderWeeklySummary();
       renderAttendanceRows([]);
-      buildNeeRows();
-      renderNeeTable();
-      renderComedorRows([]);
       showLogin();
     },
     onInviteSuccess: async (email) => {
@@ -8991,15 +7955,11 @@
       filteredStudentRows = [];
       studentsTotalCount = 0;
       attendanceTotalCount = 0;
-      neeTotalCount = 0;
       studentsCurrentPage = 1;
       attendanceCurrentPage = 1;
-      neeCurrentPage = 1;
       renderStudentsTable();
       renderWeeklySummary();
       renderAttendanceRows([]);
-      buildNeeRows();
-      renderNeeTable();
       showLogin();
       setStatus("Sesion cerrada.");
     } catch (error) {
@@ -9106,7 +8066,7 @@
       }
 
       const field = control.dataset.studentInlineField;
-      const value = field === "comedor" ? Boolean(control.checked) : control.value || null;
+      const value = control.type === "checkbox" ? Boolean(control.checked) : control.value || null;
       void updateStudentInlineField(control.dataset.studentInlineId, field, value);
     });
     studentsBulkFieldSelect?.addEventListener("change", syncStudentsBulkAssignmentUi);
@@ -9221,6 +8181,20 @@
     studentNombre?.addEventListener("input", syncGeneratedStudentFields);
     studentApellidos?.addEventListener("input", syncGeneratedStudentFields);
     studentFechaNacimiento?.addEventListener("change", syncGeneratedStudentFields);
+    studentsTableBody.addEventListener("change", (event) => {
+      const checkbox = event.target.closest(".student-nee-checkbox");
+      if (!checkbox) {
+        return;
+      }
+
+      checkbox.disabled = true;
+      void updateStudentNee(checkbox.dataset.codigoPersona, checkbox.checked).then((success) => {
+        checkbox.disabled = false;
+        if (!success) {
+          checkbox.checked = !checkbox.checked;
+        }
+      });
+    });
     studentsTableBody.addEventListener("click", (event) => {
       const button = event.target.closest("[data-edit-student]");
       if (!button) {
@@ -9337,102 +8311,6 @@
         checkbox.disabled = false;
       });
     });
-    neeFiltersForm.addEventListener("input", () => {
-      neeCurrentPage = 1;
-      void getSupabaseClient().then((supabase) => loadNeeRows(supabase));
-    });
-    neeFiltersForm.addEventListener("submit", (event) => {
-      event.preventDefault();
-      neeCurrentPage = 1;
-      void getSupabaseClient().then((supabase) => loadNeeRows(supabase));
-    });
-    neeFiltersForm.addEventListener("change", () => {
-      neeCurrentPage = 1;
-      void getSupabaseClient().then((supabase) => loadNeeRows(supabase));
-    });
-    clearNeeFilterButton?.addEventListener("click", () => {
-      neeFiltersForm.reset();
-      neeCurrentPage = 1;
-      void getSupabaseClient().then((supabase) => loadNeeRows(supabase));
-    });
-    neeFiltersForm.addEventListener("click", (event) => {
-      const button = event.target.closest("[data-reset-filter]");
-      if (!button || !resetNamedFormControl(neeFiltersForm, button.dataset.resetFilter)) {
-        return;
-      }
-
-      neeCurrentPage = 1;
-      void getSupabaseClient().then((supabase) => loadNeeRows(supabase));
-    });
-    neePageSize?.addEventListener("change", () => {
-      neeRowsPerPage = Number(neePageSize.value);
-      neeCurrentPage = 1;
-      void getSupabaseClient().then((supabase) => loadNeeRows(supabase));
-    });
-    neePreviousPage?.addEventListener("click", () => {
-      neeCurrentPage -= 1;
-      void getSupabaseClient().then((supabase) => loadNeeRows(supabase));
-    });
-    neeNextPage?.addEventListener("click", () => {
-      neeCurrentPage += 1;
-      void getSupabaseClient().then((supabase) => loadNeeRows(supabase));
-    });
-    comedorFiltersForm?.addEventListener("input", () => {
-      comedorCurrentPage = 1;
-      void getSupabaseClient().then((supabase) => loadComedorRows(supabase));
-    });
-    comedorFiltersForm?.addEventListener("submit", (event) => {
-      event.preventDefault();
-      comedorCurrentPage = 1;
-      void getSupabaseClient().then((supabase) => loadComedorRows(supabase));
-    });
-    comedorFiltersForm?.addEventListener("change", () => {
-      comedorCurrentPage = 1;
-      void getSupabaseClient().then((supabase) => loadComedorRows(supabase));
-    });
-    comedorFiltersForm?.addEventListener("click", (event) => {
-      const button = event.target.closest("[data-reset-filter]");
-      if (
-        !button ||
-        !resetNamedFormControl(comedorFiltersForm, button.dataset.resetFilter)
-      ) {
-        return;
-      }
-
-      comedorCurrentPage = 1;
-      void getSupabaseClient().then((supabase) => loadComedorRows(supabase));
-    });
-    comedorPageSize?.addEventListener("change", () => {
-      comedorRowsPerPage = Number(comedorPageSize.value);
-      comedorCurrentPage = 1;
-      void getSupabaseClient().then((supabase) => loadComedorRows(supabase));
-    });
-    comedorPreviousPage?.addEventListener("click", () => {
-      comedorCurrentPage -= 1;
-      void getSupabaseClient().then((supabase) => loadComedorRows(supabase));
-    });
-    comedorNextPage?.addEventListener("click", () => {
-      comedorCurrentPage += 1;
-      void getSupabaseClient().then((supabase) => loadComedorRows(supabase));
-    });
-    comedorTableBody?.addEventListener("change", (event) => {
-      const checkbox = event.target.closest(".comedor-checkbox");
-      if (!checkbox) {
-        return;
-      }
-
-      checkbox.disabled = true;
-      void updateStudentComedor(
-        checkbox.dataset.comedorCodigoPersona,
-        checkbox.dataset.comedorCentro,
-        checkbox.checked
-      ).then((success) => {
-        if (!success) {
-          checkbox.checked = !checkbox.checked;
-        }
-        checkbox.disabled = false;
-      });
-    });
     activityForm.addEventListener("submit", (event) => {
       void handleActivitySubmit(event);
     });
@@ -9458,33 +8336,16 @@
     });
     activitiesOverlapButton?.addEventListener("click", toggleActivitiesOverlapOnly);
     setupActivitiesHistorialPanel();
-    openActivitiesReportButton.addEventListener("click", () => openActivitiesReport("installation"));
-    openActivitiesPersonalReportButton.addEventListener("click", () => openActivitiesReport("personal"));
-    openActivitiesScheduleReportButton?.addEventListener("click", openActivitiesScheduleReportPreview);
-    activitiesScheduleReportImageButton?.addEventListener("click", showActivitiesScheduleReportImage);
-    closeActivitiesScheduleReportImageButton?.addEventListener("click", closeActivitiesScheduleReportImagePanel);
-    activitiesScheduleReportImageBackdrop?.addEventListener("click", closeActivitiesScheduleReportImagePanel);
-    copyActivitiesScheduleReportImageButton?.addEventListener("click", () => {
-      void copyActivitiesScheduleReportImageToClipboard();
+    openActivitiesGroupedReportButton?.addEventListener("click", openActivitiesGroupedReport);
+    pdfActivitiesGroupedReportButton?.addEventListener("click", () => {
+      void previewActivitiesGroupedReportPdf();
     });
-    downloadActivitiesScheduleReportImageButton?.addEventListener("click", () => {
-      void downloadActivitiesScheduleReportImage();
-    });
-    downloadActivitiesScheduleReportPdfButton?.addEventListener("click", () => {
-      void downloadActivitiesScheduleReportPdf();
-    });
-    closeActivitiesScheduleReportButton?.addEventListener(
-      "click",
-      closeActivitiesScheduleReportPreview
-    );
-    activitiesScheduleReportBackdrop?.addEventListener("click", closeActivitiesScheduleReportPreview);
-    closeActivitiesReportButton.addEventListener("click", closeActivitiesReport);
-    downloadActivitiesReportPdfButton.addEventListener("click", () => {
-      void downloadActivitiesReportPdf();
+    closeActivitiesGroupedReportButton?.addEventListener("click", closeActivitiesGroupedReport);
+    activitiesGroupedReportBackdrop?.addEventListener("click", closeActivitiesGroupedReport);
+    activitiesGroupLevelSelects.forEach((select) => {
+      select.addEventListener("change", renderActivitiesGroupedReport);
     });
     setupEditActivityPersonalSearch();
-    downloadActivitiesReportExcelButton.addEventListener("click", downloadActivitiesReportExcel);
-    activitiesReportBackdrop.addEventListener("click", closeActivitiesReport);
     activitiesFiltersForm.addEventListener("change", (event) => {
       syncActivitiesResetButtons();
       if (event.target === filterActivityPersonal) {
@@ -9691,20 +8552,6 @@
     duplicateActivityButton.addEventListener("click", duplicateActivityToCreateForm);
     deleteActivityButton.addEventListener("click", () => {
       void handleActivityDelete();
-    });
-    neeTableBody.addEventListener("change", (event) => {
-      const checkbox = event.target.closest(".nee-checkbox");
-      if (!checkbox) {
-        return;
-      }
-
-      checkbox.disabled = true;
-      void updateStudentNee(checkbox.dataset.codigoPersona, checkbox.checked).then((success) => {
-        if (!success) {
-          checkbox.checked = !checkbox.checked;
-          checkbox.disabled = false;
-        }
-      });
     });
     document.addEventListener("click", (event) => {
       const button = event.target.closest("[data-student-sort-field]");

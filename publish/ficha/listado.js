@@ -1,12 +1,10 @@
-// Listado de fichajes: registros de cada persona con filtros, y corrección por
-// administración y coordinación (el servidor comprueba el permiso en fichaje_*).
+// Listado de los fichajes propios, con filtros. Los datos llegan de fichaje_mi_mes,
+// que sólo devuelve lo de quien ha iniciado sesión; el servidor comprueba los cambios.
 (function () {
   const $ = (id) => document.getElementById(`fw-${id}`);
-  const COLUMNS =
-    "id,fecha,hora_inicio,hora_fin,personal,dni,centro,puesto,tipo_jornada,observacion,origen,estado,editado,motivo_edicion,fichado_en,contrato_id";
+  const MAX_MONTHS = 24;
 
   let rows = [];
-  let manageable = new Set();
   let isAdmin = false;
   let token = 0;
   let editing = null;
@@ -42,17 +40,26 @@
     $("to").value = `${month}-${pad(new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate())}`;
   }
 
-  async function loadPermissions(supabase) {
-    const session = await window.SupabaseApp.ensureSession({ silent: true });
-    if (!session) return;
-    const [admin, contracts] = await Promise.all([
-      supabase.rpc("is_coordinacion_admin", { p_user_id: session.user.id }),
-      supabase.rpc("coordinacion_manageable_contrato_ids"),
-    ]);
-    isAdmin = Boolean(admin.data);
-    manageable = new Set(
-      (contracts.data ?? []).map((item) => (typeof item === "object" ? Object.values(item)[0] : item)),
-    );
+  function monthsBetween(from, to) {
+    const months = [];
+    let year = Number(from.slice(0, 4));
+    let month = Number(from.slice(5, 7));
+    while (`${year}-${pad(month)}` <= to.slice(0, 7) && months.length <= MAX_MONTHS) {
+      months.push(`${year}-${pad(month)}-01`);
+      month += 1;
+      if (month > 12) {
+        month = 1;
+        year += 1;
+      }
+    }
+    return months;
+  }
+
+  // Un turno importado que además está fichado cuenta una sola vez: manda el fichado.
+  function withoutDuplicates(list) {
+    const key = (row) => `${row.fecha} ${row.hora_inicio}`;
+    const clocked = new Set(list.filter((row) => row.origen === "fichaje").map(key));
+    return list.filter((row) => row.origen === "fichaje" || !clocked.has(key(row)));
   }
 
   async function load() {
@@ -62,31 +69,24 @@
       setMessage("Indica un intervalo de fechas válido.", true);
       return;
     }
+    const months = monthsBetween(from, to);
+    if (months.length > MAX_MONTHS) {
+      setMessage(`El intervalo no puede pasar de ${MAX_MONTHS} meses.`, true);
+      return;
+    }
     const current = ++token;
     setMessage("Cargando…");
     try {
       const supabase = await client();
-      await loadPermissions(supabase);
-      const found = [];
-      for (let start = 0; ; start += 1000) {
-        let query = supabase
-          .from("registros_horarios")
-          .select(COLUMNS)
-          .gte("fecha", from)
-          .lte("fecha", to)
-          .eq("eliminado", false);
-        if ($("origin").value) query = query.eq("origen", $("origin").value);
-        const { data, error } = await query
-          .order("fecha")
-          .order("hora_inicio")
-          .order("id")
-          .range(start, start + 999);
-        if (error) throw error;
-        if (current !== token) return;
-        found.push(...data);
-        if (data.length < 1000) break;
-      }
-      rows = found;
+      const results = await Promise.all(
+        months.map((p_mes) => supabase.rpc("fichaje_mi_mes", { p_mes })),
+      );
+      if (current !== token) return;
+      const failed = results.find((result) => result.error);
+      if (failed) throw failed.error;
+      rows = withoutDuplicates(
+        results.flatMap(({ data }) => data.filas.map((row) => ({ ...row, cerrado: data.cerrado }))),
+      ).filter((row) => row.fecha >= from && row.fecha <= to);
       fillOptions($("place"), rows.map((row) => row.centro), "Todas");
       fillOptions($("role"), rows.map((row) => row.puesto), "Todos");
       setMessage();
@@ -103,31 +103,20 @@
     if (unique.includes(selected)) select.value = selected;
   }
 
-  const normalize = (text) =>
-    String(text ?? "").normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase();
-
   function filtered() {
-    const person = normalize($("person").value.trim());
     const place = $("place").value;
     const role = $("role").value;
-    const state = $("state").value;
+    const type = $("type").value;
     const startFrom = $("start-from").value;
     const endTo = $("end-to").value;
-    const min = $("hours-min").value === "" ? null : Number($("hours-min").value) * 60;
-    const max = $("hours-max").value === "" ? null : Number($("hours-max").value) * 60;
-    return rows.filter((row) => {
-      const minutes = minutesOf(row);
-      return (
-        (!person || normalize(`${row.personal} ${row.dni}`).includes(person)) &&
+    return rows.filter(
+      (row) =>
         (!place || row.centro === place) &&
         (!role || row.puesto === role) &&
-        (!state || (state === "editado" ? row.editado : row.estado === state)) &&
+        (!type || row.tipo_jornada === type) &&
         (!startFrom || hhmm(row.hora_inicio) >= startFrom) &&
-        (!endTo || (row.hora_fin && hhmm(row.hora_fin) <= endTo)) &&
-        (min === null || minutes >= min) &&
-        (max === null || minutes <= max)
-      );
-    });
+        (!endTo || (row.hora_fin && hhmm(row.hora_fin) <= endTo)),
+    );
   }
 
   // Las previsiones se ven, pero no suman.
@@ -139,8 +128,8 @@
     };
   }
 
-  const canManage = (row) =>
-    row.origen === "fichaje" && (isAdmin || manageable.has(row.contrato_id));
+  // Con el mes cerrado sólo corrige administración o coordinación.
+  const canManage = (row) => row.origen === "fichaje" && (!row.cerrado || isAdmin);
 
   function detailTable(list) {
     const table = el("table");
@@ -152,7 +141,6 @@
       const tr = body.insertRow();
       const state = row.origen !== "fichaje" ? "Importado" : row.estado === "prevision" ? "Previsión" : "Fichado";
       const stateCell = el("td", "", row.editado ? `${state} · editado` : state);
-      if (row.motivo_edicion) stateCell.title = `Motivo: ${row.motivo_edicion}`;
       if (row.fichado_en) {
         stateCell.append(el("div", "muted-text", new Date(row.fichado_en).toLocaleString("es-ES")));
       }
@@ -176,52 +164,18 @@
 
   function render() {
     const list = filtered();
-    const all = totals(list);
-    const people = new Map();
-    list.forEach((row) => {
-      const key = row.dni || row.personal;
-      if (!people.has(key)) people.set(key, []);
-      people.get(key).push(row);
-    });
-    $("total-people").textContent = people.size;
+    const sum = totals(list);
+    $("total-days").textContent = sum.days;
     $("total-rows").textContent = list.length;
-    $("total-hours").textContent = formatHours(all.minutes);
-
-    const open = new Set(
-      [...$("list").querySelectorAll("details[open]")].map((node) => node.dataset.key),
-    );
-    const groups = [...people].sort((a, b) =>
-      String(a[1][0].personal).localeCompare(String(b[1][0].personal), "es"),
-    );
+    $("total-hours").textContent = formatHours(sum.minutes);
     $("list").replaceChildren(
-      ...groups.map(([key, items]) => {
-        const sum = totals(items);
-        const group = el("details", "fw-person");
-        group.dataset.key = key;
-        const summary = el("summary");
-        summary.append(
-          el("strong", "", items[0].personal),
-          el("span", "", `${sum.days} ${sum.days === 1 ? "día" : "días"} · ${formatHours(sum.minutes)} h · ${items.length} ${items.length === 1 ? "registro" : "registros"}`),
-        );
-        group.append(summary);
-        // La tabla se construye al abrir: un mes entero son miles de filas.
-        const fill = () => {
-          if (group.open && group.childElementCount === 1) group.append(detailTable(items));
-        };
-        group.addEventListener("toggle", fill);
-        if (open.has(key) || groups.length === 1) {
-          group.open = true;
-          fill();
-        }
-        return group;
-      }),
+      list.length ? detailTable(list) : el("p", "muted-text", "No hay registros con esos filtros."),
     );
-    if (!list.length) $("list").append(el("p", "muted-text", "No hay registros con esos filtros."));
   }
 
   function openEditor(row) {
     editing = row;
-    $("edit-title").textContent = `${row.personal} · ${formatDate(row.fecha)}`;
+    $("edit-title").textContent = `${formatDate(row.fecha)} · ${row.centro}`;
     $("edit-start").value = hhmm(row.hora_inicio);
     $("edit-end").value = hhmm(row.hora_fin);
     $("edit-type").value = row.tipo_jornada || "Normal";
@@ -272,8 +226,8 @@
   });
   $("edit-close").addEventListener("click", () => $("editor").close());
 
-  ["from", "to", "origin"].forEach((id) => $(id).addEventListener("change", load));
-  ["person", "place", "role", "state", "start-from", "end-to", "hours-min", "hours-max"].forEach((id) =>
+  ["from", "to"].forEach((id) => $(id).addEventListener("change", load));
+  ["place", "role", "type", "start-from", "end-to"].forEach((id) =>
     $(id).addEventListener("input", render),
   );
   $("reload").addEventListener("click", load);
@@ -292,14 +246,10 @@
         window.SupabaseApp.setSession(null);
         window.location.replace("./");
       });
-      const { data: allowed, error } = await supabase.rpc("can_access_coordinacion_pestana", {
-        p_pestana: "control",
+      const { data: admin } = await supabase.rpc("is_coordinacion_admin", {
+        p_user_id: session.user.id,
       });
-      if (error) throw error;
-      if (!allowed) {
-        status.textContent = "No tienes acceso al listado de fichajes.";
-        return;
-      }
+      isAdmin = Boolean(admin);
       status.textContent = "";
       document.getElementById("listado").hidden = false;
       setDefaultDates();
