@@ -20,6 +20,12 @@ $sites = @(
     Directories = @("icons")
   },
   @{
+    Name = "ficha"
+    Source = Join-Path $root "ficha"
+    Files = @("index.html", "fichajes.js", "fichajes.css", "listado.html", "listado.js", "listado.css", "config.js", ".htaccess", "manifest.json")
+    Directories = @("icons")
+  },
+  @{
     Name = "curriculos"
     Source = Join-Path $root "curriculos"
     Files = @("index.html", "app.js", "styles.css", "config.js", ".htaccess", "DEPLOY_WORDPRESS.md", "EDP.jpg")

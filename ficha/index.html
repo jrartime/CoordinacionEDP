@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Fichajes EDP</title>
+    <link rel="manifest" href="./manifest.json" />
+    <meta name="theme-color" content="#155dfc" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png" />
+    <link rel="stylesheet" href="./fichajes.css?v=20261218-4" />
+  </head>
+  <body>
+    <header class="bar">
+      <button id="back-button" type="button" class="bar-button" hidden>‹ Volver</button>
+      <h1>Fichajes</h1>
+      <button id="logout-button" type="button" class="bar-button" hidden>Salir</button>
+    </header>
+
+    <main>
+      <p id="status" class="status" role="status" aria-live="polite">Cargando…</p>
+
+      <form id="login-view" class="card" hidden>
+        <label>Correo electrónico
+          <input id="login-email" type="email" autocomplete="email" required />
+        </label>
+        <label>Contraseña
+          <input id="login-password" type="password" autocomplete="current-password" required />
+        </label>
+        <button type="submit" class="primary">Entrar</button>
+        <p class="hint">Es la misma cuenta del portal laboral.</p>
+      </form>
+
+      <section id="choose-view" hidden>
+        <button id="choose-schedule" type="button" class="choice" disabled>
+          <strong>Mi horario</strong>
+          <span id="choose-schedule-hint">Comprobando…</span>
+        </button>
+        <button id="choose-manual" type="button" class="choice">
+          <strong>Marcar a mano</strong>
+          <span>Fecha, instalación, puesto y horas</span>
+        </button>
+        <button id="choose-month" type="button" class="choice">
+          <strong>Mi mes</strong>
+          <span>Listado, resumen y calendario</span>
+        </button>
+        <a id="choose-list" class="choice" href="./listado.html" hidden>
+          <strong>Listado de todos</strong>
+          <span>Filtros, horas y correcciones</span>
+        </a>
+      </section>
+
+      <section id="day-view" hidden>
+        <nav class="day-nav">
+          <button id="prev-day" type="button" aria-label="Día anterior">‹</button>
+          <div>
+            <strong id="day-title"></strong>
+            <button id="today-button" type="button" class="link">Ir a hoy</button>
+          </div>
+          <button id="next-day" type="button" aria-label="Día siguiente">›</button>
+        </nav>
+        <p id="closed-note" class="hint" hidden>Mes cerrado: solo consulta.</p>
+        <ul id="day-list" class="shifts"></ul>
+      </section>
+
+      <section id="month-view" hidden>
+        <nav class="day-nav">
+          <button id="prev-month" type="button" aria-label="Mes anterior">‹</button>
+          <div><strong id="month-title"></strong></div>
+          <button id="next-month" type="button" aria-label="Mes siguiente">›</button>
+        </nav>
+        <div id="month-summary" class="summary"></div>
+        <button id="calendar-button" type="button" class="primary wide" hidden>Ver calendario</button>
+        <ul id="month-list" class="shifts"></ul>
+      </section>
+    </main>
+
+    <button id="add-button" type="button" class="fab" aria-label="Añadir fichaje" hidden>+</button>
+
+    <dialog id="manual">
+      <form id="manual-form">
+        <h2>Nuevo fichaje</h2>
+        <label>Fecha
+          <input id="manual-date" type="date" required />
+        </label>
+        <label>Instalación
+          <input id="manual-search" type="search" placeholder="Buscar instalación…" autocomplete="off" hidden />
+          <select id="manual-place" required></select>
+        </label>
+        <label>Puesto
+          <select id="manual-role" required></select>
+        </label>
+        <label>Tipo de jornada
+          <select id="manual-type">
+            <option>Normal</option>
+            <option>Vacaciones</option>
+            <option>Festivo</option>
+            <option>Otro</option>
+          </select>
+        </label>
+        <div class="time-field">
+          <label for="manual-start">Entrada</label>
+          <button type="button" data-step="manual-start:-15" aria-label="Entrada 15 minutos antes">−15</button>
+          <input id="manual-start" type="time" required />
+          <button type="button" data-step="manual-start:15" aria-label="Entrada 15 minutos después">+15</button>
+        </div>
+        <div class="time-field">
+          <label for="manual-end">Salida</label>
+          <button type="button" data-step="manual-end:-15" aria-label="Salida 15 minutos antes">−15</button>
+          <input id="manual-end" type="time" required />
+          <button type="button" data-step="manual-end:15" aria-label="Salida 15 minutos después">+15</button>
+        </div>
+        <label>Comentario
+          <textarea id="manual-comment" rows="2"></textarea>
+        </label>
+        <p id="manual-status" class="status" role="alert"></p>
+        <button id="manual-create" type="submit" class="primary" value="close">Crear</button>
+        <button id="manual-create-more" type="submit" value="more">Crear y añadir otro registro</button>
+        <button id="manual-close" type="button">Cerrar</button>
+      </form>
+    </dialog>
+
+    <dialog id="sheet">
+      <form id="sheet-form">
+        <h2 id="sheet-title"></h2>
+        <p id="sheet-subtitle" class="hint"></p>
+        <div class="time-field">
+          <label for="start-time">Entrada</label>
+          <button type="button" data-step="start-time:-15" aria-label="Entrada 15 minutos antes">−15</button>
+          <input id="start-time" type="time" required />
+          <button type="button" data-step="start-time:15" aria-label="Entrada 15 minutos después">+15</button>
+        </div>
+        <div class="time-field">
+          <label for="end-time">Salida</label>
+          <button type="button" data-step="end-time:-15" aria-label="Salida 15 minutos antes">−15</button>
+          <input id="end-time" type="time" required />
+          <button type="button" data-step="end-time:15" aria-label="Salida 15 minutos después">+15</button>
+        </div>
+        <label>Tipo de jornada
+          <select id="day-type">
+            <option>Normal</option>
+            <option>Vacaciones</option>
+            <option>Festivo</option>
+            <option>Otro</option>
+          </select>
+        </label>
+        <label>Comentario
+          <textarea id="comment" rows="2"></textarea>
+        </label>
+        <label id="reason-field" hidden>Motivo del cambio
+          <textarea id="reason" rows="2"></textarea>
+        </label>
+        <p id="sheet-status" class="status error" role="alert"></p>
+        <button id="save-button" type="submit" class="primary">Fichar</button>
+        <button id="delete-button" type="button" class="danger" hidden>Borrar fichaje</button>
+        <button id="close-button" type="button">Cerrar</button>
+      </form>
+    </dialog>
+
+    <dialog id="calendar">
+      <form method="dialog">
+        <img id="calendar-image" alt="Calendario del mes con las horas de cada día" />
+        <button id="calendar-download" type="button" class="primary">Descargar</button>
+        <button value="close">Cerrar</button>
+      </form>
+    </dialog>
+
+    <script src="./config.js"></script>
+    <script src="../shared/supabase-client.js"></script>
+    <script src="./fichajes.js?v=20261218-4" defer></script>
+  </body>
+</html>

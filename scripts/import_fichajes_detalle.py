@@ -191,11 +191,6 @@ def fetch_existing_registros(url: str, key: str, dnis: list[str], fecha_min: dat
     return existing
 
 
-def fetch_max_id(url: str, key: str) -> int:
-    rows = rest_get(url, key, "registros_horarios", {"select": "id", "order": "id.desc", "limit": 1})
-    return int(rows[0]["id"]) if rows else 0
-
-
 # --- Resolucion de puesto/centro va actividades ----------------------------
 
 def parse_pg_time(value) -> dtime:
@@ -416,11 +411,8 @@ def main() -> None:
         print("No hay filas nuevas que insertar.")
         return
 
-    next_id = fetch_max_id(args.url, args.service_role_key) + 1
     now_str = datetime.now().isoformat(sep=" ", timespec="seconds")
     for row in new_rows:
-        row["id"] = next_id
-        next_id += 1
         row["control"] = now_str
         row.pop("_origen_puesto_centro", None)
 

@@ -9,6 +9,7 @@ Suite de cuatro aplicaciones web estáticas para **Educación Deportiva del Prin
 | Carpeta | Subdominio | Acceso |
 |---|---|---|
 | `coordinacion/` | `coordinacion.edpsl.es` | Privado (Supabase Auth) |
+| `ficha/` | `ficha.edpsl.es` | Privado: fichaje de cada persona y listado (pestaña `control`) |
 | `concilia/` | `concilia.edpsl.es` | Privado + `disponibilidad.html` pública |
 | `curriculos/` | `curriculos.edpsl.es` | Formulario público + panel privado |
 | `programacion/` | `programacion.edpsl.es` | Público |
