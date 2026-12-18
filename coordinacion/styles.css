@@ -10042,3 +10042,37 @@ button.personal-cert-badge:hover {
 .control-fichaje-status { margin: 0; color: var(--error); }
 .control-fichaje-status:empty { display: none; }
 .control-fichaje-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+
+.carga-fichajes-filtros,
+.carga-fichajes-lote {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+#carga-fichajes td {
+  vertical-align: top;
+}
+
+#carga-fichajes td small,
+#carga-fichajes td strong {
+  display: block;
+}
+
+.carga-fichajes-decision {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 6px;
+}
+
+.carga-fichajes-decision > * {
+  width: auto;
+  max-width: 230px;
+}
+
+#carga-fichajes table {
+  min-width: 0;
+  width: 100%;
+}
