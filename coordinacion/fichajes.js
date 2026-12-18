@@ -41,6 +41,7 @@
     });
     $("back-button").hidden = view !== "day-view";
     $("logout-button").hidden = view === "login-view";
+    $("add-button").hidden = view === "login-view";
   }
 
   async function rpc(name, params) {
@@ -220,7 +221,7 @@
     input.value = [Math.floor(total / 60), total % 60]
       .map((part) => String(part).padStart(2, "0"))
       .join(":");
-    syncSheet();
+    if ($("sheet").open) syncSheet();
   }
 
   async function runSheetAction(action) {
@@ -268,6 +269,130 @@
     runSheetAction(() => rpc("fichaje_borrar", { p_id: editing.entry.id, p_motivo: reason || null }));
   }
 
+  // ---- Alta manual ----------------------------------------------------------
+
+  let options = { instalaciones: [], puestos: [] };
+  let optionsToken = 0;
+
+  const normalize = (text) =>
+    String(text ?? "").normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase();
+  const placeKey = (row) => `${row.contrato_id}:${row.instalacion_id}`;
+
+  // Primer día en el que todavía se puede fichar (los meses se cierran el día 3).
+  function firstOpenDay() {
+    const today = todayIso();
+    const first = `${today.slice(0, 7)}-01`;
+    return Number(today.slice(8)) < 3 ? `${addDays(first, -1).slice(0, 7)}-01` : first;
+  }
+
+  function setManualStatus(message = "", tone = "error") {
+    $("manual-status").textContent = message;
+    $("manual-status").className = `status ${tone}`;
+  }
+
+  function fillSelect(select, rows, value, label, selected) {
+    const items = rows.map((row) => new Option(label(row), value(row)));
+    if (rows.length !== 1) items.unshift(new Option(rows.length ? "Elige…" : "Sin opciones", ""));
+    select.replaceChildren(...items);
+    if (rows.some((row) => String(value(row)) === selected)) select.value = selected;
+  }
+
+  function renderPlaces(selected = $("manual-place").value) {
+    const all = options.instalaciones;
+    const query = normalize($("manual-search").value.trim());
+    const rows = all.filter((row) => normalize(`${row.instalacion} ${row.contrato}`).includes(query));
+    // Si la instalación está en varios contratos, hay que distinguirlos.
+    const repeated = (row) =>
+      all.filter((other) => other.instalacion_id === row.instalacion_id).length > 1;
+    fillSelect(
+      $("manual-place"),
+      rows,
+      placeKey,
+      (row) => (repeated(row) ? `${row.instalacion} · ${row.contrato}` : row.instalacion),
+      selected,
+    );
+  }
+
+  // Las instalaciones y puestos dependen de la fecha elegida.
+  async function loadOptions() {
+    const date = $("manual-date").value;
+    const token = ++optionsToken;
+    if (!date) return;
+    const place = $("manual-place").value;
+    const role = $("manual-role").value;
+    $("manual-create").disabled = $("manual-create-more").disabled = true;
+    try {
+      const data = await rpc("fichaje_mis_opciones", { p_fecha: date });
+      if (token !== optionsToken) return;
+      options = data;
+      $("manual-search").value = "";
+      $("manual-search").hidden = data.instalaciones.length <= 8;
+      renderPlaces(place);
+      fillSelect($("manual-role"), data.puestos, (row) => row.puesto_id, (row) => row.puesto, role);
+      const missing = !data.instalaciones.length || !data.puestos.length;
+      setManualStatus(
+        missing ? "Ese día no tienes instalación o puesto asignado. Avisa a tu coordinación." : "",
+      );
+      $("manual-create").disabled = $("manual-create-more").disabled = missing;
+    } catch (error) {
+      if (token === optionsToken) setManualStatus(error.message);
+    }
+  }
+
+  function openManual() {
+    $("manual-form").reset();
+    options = { instalaciones: [], puestos: [] };
+    renderPlaces("");
+    $("manual-role").replaceChildren();
+    $("manual-date").min = firstOpenDay();
+    $("manual-date").value = todayIso();
+    setManualStatus();
+    $("manual").showModal();
+    loadOptions();
+  }
+
+  async function createManual(event) {
+    event.preventDefault();
+    const addAnother = event.submitter?.value === "more";
+    const [contractId, placeId] = $("manual-place").value.split(":").map(Number);
+    const date = $("manual-date").value;
+    const buttons = [$("manual-create"), $("manual-create-more")];
+    buttons.forEach((button) => (button.disabled = true));
+    setManualStatus();
+    try {
+      await rpc("fichaje_guardar", {
+        p_fecha: date,
+        p_hora_inicio: $("manual-start").value,
+        p_hora_fin: $("manual-end").value,
+        p_tipo_jornada: $("manual-type").value,
+        p_observacion: $("manual-comment").value.trim() || null,
+        p_contrato_id: contractId,
+        p_instalacion_id: placeId,
+        p_puesto_id: Number($("manual-role").value),
+      });
+    } catch (error) {
+      setManualStatus(error.message);
+      buttons.forEach((button) => (button.disabled = false));
+      return;
+    }
+    buttons.forEach((button) => (button.disabled = false));
+    if (addAnother) {
+      // Se repite todo menos la fecha.
+      $("manual-date").value = "";
+      setManualStatus(`Creado el ${dayTitle(date)}. Elige la siguiente fecha.`, "ok");
+      $("manual").scrollTop = 0;
+      return;
+    }
+    $("manual").close();
+    await loadDay(date);
+  }
+
+  // Al cerrar tras «añadir otro», la pantalla de debajo se pone al día.
+  function refreshView() {
+    if (!$("day-view").hidden) loadDay(currentDay);
+    else if (!$("choose-view").hidden) openChoose();
+  }
+
   // ---- Arranque y sesión ----------------------------------------------------
 
   async function login(event) {
@@ -303,6 +428,16 @@
     $("sheet-form").addEventListener("input", syncSheet);
     $("delete-button").addEventListener("click", remove);
     $("close-button").addEventListener("click", () => $("sheet").close());
+    $("choose-manual").addEventListener("click", openManual);
+    $("add-button").addEventListener("click", openManual);
+    $("manual-form").addEventListener("submit", createManual);
+    $("manual-date").addEventListener("change", loadOptions);
+    $("manual-search").addEventListener("input", () => renderPlaces());
+    $("manual-close").addEventListener("click", () => {
+      $("manual").close();
+      refreshView();
+    });
+    $("manual").addEventListener("cancel", refreshView);
     document.querySelectorAll("[data-step]").forEach((button) => {
       button.addEventListener("click", () => stepTime(button.dataset.step));
     });

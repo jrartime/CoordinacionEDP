@@ -9,7 +9,7 @@
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png" />
-    <link rel="stylesheet" href="./fichajes.css?v=20261218-1" />
+    <link rel="stylesheet" href="./fichajes.css?v=20261218-2" />
   </head>
   <body>
     <header class="bar">
@@ -37,9 +37,9 @@
           <strong>Mi horario</strong>
           <span id="choose-schedule-hint">Comprobando…</span>
         </button>
-        <button type="button" class="choice" disabled>
+        <button id="choose-manual" type="button" class="choice">
           <strong>Marcar a mano</strong>
-          <span>Disponible próximamente</span>
+          <span>Fecha, instalación, puesto y horas</span>
         </button>
       </section>
 
@@ -56,6 +56,51 @@
         <ul id="day-list" class="shifts"></ul>
       </section>
     </main>
+
+    <button id="add-button" type="button" class="fab" aria-label="Añadir fichaje" hidden>+</button>
+
+    <dialog id="manual">
+      <form id="manual-form">
+        <h2>Nuevo fichaje</h2>
+        <label>Fecha
+          <input id="manual-date" type="date" required />
+        </label>
+        <label>Instalación
+          <input id="manual-search" type="search" placeholder="Buscar instalación…" autocomplete="off" hidden />
+          <select id="manual-place" required></select>
+        </label>
+        <label>Puesto
+          <select id="manual-role" required></select>
+        </label>
+        <label>Tipo de jornada
+          <select id="manual-type">
+            <option>Normal</option>
+            <option>Vacaciones</option>
+            <option>Festivo</option>
+            <option>Otro</option>
+          </select>
+        </label>
+        <div class="time-field">
+          <label for="manual-start">Entrada</label>
+          <button type="button" data-step="manual-start:-15" aria-label="Entrada 15 minutos antes">−15</button>
+          <input id="manual-start" type="time" required />
+          <button type="button" data-step="manual-start:15" aria-label="Entrada 15 minutos después">+15</button>
+        </div>
+        <div class="time-field">
+          <label for="manual-end">Salida</label>
+          <button type="button" data-step="manual-end:-15" aria-label="Salida 15 minutos antes">−15</button>
+          <input id="manual-end" type="time" required />
+          <button type="button" data-step="manual-end:15" aria-label="Salida 15 minutos después">+15</button>
+        </div>
+        <label>Comentario
+          <textarea id="manual-comment" rows="2"></textarea>
+        </label>
+        <p id="manual-status" class="status" role="alert"></p>
+        <button id="manual-create" type="submit" class="primary" value="close">Crear</button>
+        <button id="manual-create-more" type="submit" value="more">Crear y añadir otro registro</button>
+        <button id="manual-close" type="button">Cerrar</button>
+      </form>
+    </dialog>
 
     <dialog id="sheet">
       <form id="sheet-form">
@@ -96,6 +141,6 @@
 
     <script src="./config.js"></script>
     <script src="./shared/supabase-client.js"></script>
-    <script src="./fichajes.js?v=20261218-1" defer></script>
+    <script src="./fichajes.js?v=20261218-2" defer></script>
   </body>
 </html>
