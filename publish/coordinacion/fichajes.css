@@ -92,3 +92,21 @@ dialog h2 { margin: 0; font-size: 1.1rem; }
 .time-field { display: grid; grid-template-columns: 62px 56px 1fr 56px; gap: 6px; align-items: center; }
 .time-field button { padding: 0; }
 .time-field input { min-width: 0; text-align: center; font-size: 1.2rem; }
+
+.fab {
+  position: fixed;
+  right: max(16px, calc(50% - 248px));
+  bottom: 20px;
+  width: 56px;
+  height: 56px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: #155dfc;
+  color: #fff;
+  font-size: 2rem;
+  line-height: 1;
+  box-shadow: 0 6px 16px rgba(16, 24, 40, 0.25);
+}
+.status.ok { color: #008138; }
+main { padding-bottom: 96px; }
