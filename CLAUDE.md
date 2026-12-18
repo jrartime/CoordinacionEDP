@@ -84,7 +84,7 @@ Actividades (`#activities-historial-zone`) no se toca: es informativo y su cabec
 - **Asistencia** — Pase de lista L/M/X/J/V por centro y semana.
 - **NEE** — Necesidades educativas especiales.
 - **Disponibilidad** — Disponibilidad del personal por semanas (01–11). Página pública en `disponibilidad.html`.
-- **Actividades** — Por personal/contrato/instalación con informes PDF/Excel.
+- **Actividades** — Por personal/contrato/instalación. **Informes**: informe en pantalla con hasta tres niveles de agrupación (contrato, personal, instalación, puesto). PDF con vista previa.
 - **Asignaciones** — Matriz instalación × semana, hasta 20 personas por celda.
 
 ## Flujo de despliegue
@@ -160,7 +160,7 @@ El catálogo `servicios` (llegó a ser global en 08/2026, nombre único en todo 
 #### Solapes de Actividades
 
 - Mismo patrón que Solapes de Registros, adaptado a Actividades (`computeActivityOverlaps` en `concilia-integrated.js`): agrupa por `personal_id` + día de la semana y cruza los intervalos de `getActivityScheduleEntries` de **todas** las actividades cargadas (`activitiesRows`), no solo las filtradas — el botón **Ver solapes** de la barra de herramientas actúa como filtro sobre ese cruce completo. Dos entradas de la misma actividad nunca se comparan entre sí.
-- Marca la fila (`activity-row-solape`) y añade el badge `⚠ Solape` en la columna de horario del listado, con el detalle de la actividad que choca en el `title`. El **Informe horarios** (vista previa y PDF) hereda la misma marca fila a fila, reutilizando `getActivityOverlapInfo` — en el PDF el aviso es un prefijo `⚠` en la celda de horario más el fondo rojo tenue de la fila, ya que no hay `title`.
+- Marca la fila (`activity-row-solape`) y añade el badge `⚠ Solape` en la columna de horario del listado, con el detalle de la actividad que choca en el `title`. El informe de **Informes** (pantalla y PDF) hereda la misma marca fila a fila, reutilizando `getActivityOverlapInfo`.
 - A diferencia de Registros, Actividades no tiene `situación` (CAMB/LG): todo solape detectado se marca, sin excepciones — es una capa de planificación, no el parte real. Corregir un solape de Actividades no toca ni Registros ni Nómina; ver la fusión de intervalos solapados en `calcular_nomina_devengos` (sección Nóminas más abajo) para cómo se resuelve el mismo problema a nivel de pago.
 
 ### Supabase Historial laboral

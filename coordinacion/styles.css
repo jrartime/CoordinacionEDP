@@ -3932,13 +3932,29 @@ button.tag-chip.warm-button:hover {
 
 /* En el formulario del periodo cabe justo a la derecha de «Enviado»: los 15/300 que sobran
    en esa fila, así que va solo con el icono. */
-.detail-form-section-grid-spans > .historial-whatsapp-button {
+.detail-form-section-grid > button.historial-whatsapp-button,
+.detail-form-section-grid-spans > button.historial-whatsapp-button {
   grid-column: span 15;
-  align-self: end;
+  align-self: center;
+  box-sizing: border-box;
   width: 100%;
+  min-width: 0;
+  height: 32px;
   margin: 0;
-  padding: 5px 0;
-  text-align: center;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1rem;
+  line-height: 1;
+  color: #16854a;
+  background: #ffffff;
+  border: 1px solid #86efac;
+  border-radius: 8px;
+}
+
+.detail-form-section-grid > button.historial-whatsapp-button:hover {
+  background: #f0fdf4;
 }
 
 .historial-activities-row > td {
@@ -5044,76 +5060,6 @@ th {
   font-size: 0.78rem;
   letter-spacing: 0.03em;
   color: var(--muted);
-}
-
-.activities-schedule-report-content {
-  display: grid;
-  gap: 18px;
-}
-
-.activities-schedule-report-section {
-  display: grid;
-  gap: 8px;
-}
-
-.activities-schedule-report-person {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 16px;
-}
-
-.activities-schedule-report-person h3 {
-  margin: 0;
-  font-size: 1rem;
-}
-
-.activities-schedule-report-person p {
-  margin: 0;
-  color: var(--muted);
-  font-size: 0.78rem;
-  font-weight: 700;
-}
-
-.activities-schedule-report-table-wrap {
-  overflow-x: auto;
-}
-
-.activities-schedule-report-table {
-  min-width: 970px;
-  table-layout: fixed;
-}
-
-.activities-schedule-report-table th,
-.activities-schedule-report-table td {
-  padding: 6px 7px;
-  font-size: 0.78rem;
-}
-
-.activities-schedule-report-table th:nth-child(1),
-.activities-schedule-report-table td:nth-child(1) {
-  width: 210px;
-}
-
-.activities-schedule-report-table th:nth-child(6),
-.activities-schedule-report-table td:nth-child(6) {
-  width: 150px;
-}
-
-.activities-schedule-report-table th:nth-child(7),
-.activities-schedule-report-table td:nth-child(7) {
-  width: 70px;
-}
-
-.activities-schedule-report-table .numeric-cell {
-  text-align: right;
-  white-space: nowrap;
-}
-
-.activities-schedule-report-table .report-totals-row th,
-.activities-schedule-report-table .report-totals-row td {
-  background: #f8fafc;
-  font-weight: 800;
 }
 
 #control-records-table .weekday-marker-cell,

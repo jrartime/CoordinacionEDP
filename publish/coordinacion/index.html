@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+﻿<!DOCTYPE html>
 <html lang="es">
   <head>
     <meta charset="UTF-8" />
@@ -31,8 +31,8 @@
     </style>
     <link rel="preconnect" href="https://esm.sh" />
     <link rel="preconnect" href="https://qjqhnjgznrtsgfowkzvw.supabase.co" />
-    <link rel="stylesheet" href="./concilia-integrated.css?v=20261217-1" />
-    <link rel="stylesheet" href="./styles.css?v=20261218-6" />
+    <link rel="stylesheet" href="./concilia-integrated.css?v=20261218-3" />
+    <link rel="stylesheet" href="./styles.css?v=20261218-8" />
   </head>
   <body>
     <script>
@@ -7438,12 +7438,6 @@
           <button class="module-tab-button" type="button" data-module-tab="asistencia" aria-pressed="false">
             Asistencia
           </button>
-          <button class="module-tab-button" type="button" data-module-tab="nee" aria-pressed="false">
-            NEE
-          </button>
-          <button class="module-tab-button" type="button" data-module-tab="comedor" aria-pressed="false">
-            Comedor
-          </button>
         </nav>
         <section id="module-panel-alumnado" class="module-card" data-module-panel="alumnado">
           <div class="module-header">
@@ -7588,7 +7582,7 @@
                 <select id="students-bulk-field">
                   <option value="centro">Centro</option>
                   <option value="semana">Semana</option>
-                  <option value="grupo">Grupo</option>
+                  <option value="grupo" selected>Grupo</option>
                 </select>
               </label>
               <label>
@@ -8521,181 +8515,7 @@
           </aside>
         </section>
 
-        <section
-          id="module-panel-nee"
-          class="module-card hidden"
-          data-module-panel="nee"
-        >
-          <div class="module-header">
-            <div class="section-heading">
-              <p class="eyebrow">NEE</p>
-              <h2>Necesidades educativas especiales</h2>
-            </div>
-          </div>
-          <div class="results-toolbar section-summary-toolbar">
-            <div class="results-summary">
-              <p id="nee-summary" class="summary-chip">Cargando alumnado...</p>
-            </div>
-          </div>
 
-          <form id="nee-filters-form" class="filters-grid records-filters-compact nee-filters-grid">
-            <label class="filter-field">
-              Buscar alumnado
-              <div class="filter-control-row">
-                <input
-                  id="filter-nee-alumnado"
-                  name="nee_alumnado"
-                  type="search"
-                  autocomplete="off"
-                  placeholder="Nombre o apellidos"
-                />
-                <button
-                  type="button"
-                  class="filter-reset-button"
-                  data-reset-filter="nee_alumnado"
-                  aria-label="Restablecer busqueda"
-                  title="Restablecer"
-                >
-                  x
-                </button>
-              </div>
-            </label>
-          </form>
-
-          <div class="table-wrap nee-table-wrap">
-            <table class="nee-table">
-              <thead>
-                <tr>
-                  <th>Alumnado</th>
-                  <th>NEE</th>
-                </tr>
-              </thead>
-              <tbody id="nee-table-body">
-                <tr>
-                  <td colspan="2" class="empty-state">Cargando alumnado...</td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
-
-          <div class="pagination-bar">
-            <p id="nee-pagination-summary">Pagina 1 de 1</p>
-            <div class="pagination-controls">
-              <label>
-                Filas
-                <select id="nee-page-size">
-                  <option value="25">25</option>
-                  <option value="50" selected>50</option>
-                  <option value="100">100</option>
-                  <option value="200">200</option>
-                </select>
-              </label>
-              <button id="nee-previous-page" class="secondary-button" type="button">
-                Anterior
-              </button>
-              <button id="nee-next-page" class="secondary-button" type="button">
-                Siguiente
-              </button>
-            </div>
-          </div>
-        </section>
-
-        <section
-          id="module-panel-comedor"
-          class="module-card hidden"
-          data-module-panel="comedor"
-        >
-          <div class="module-header">
-            <div class="section-heading">
-              <p class="eyebrow">Comedor</p>
-              <h2>Alumnado con comedor</h2>
-            </div>
-          </div>
-          <div class="results-toolbar section-summary-toolbar">
-            <div class="results-summary">
-              <p id="comedor-summary" class="summary-chip">Cargando alumnado...</p>
-            </div>
-          </div>
-
-          <form id="comedor-filters-form" class="filters-grid records-filters-compact nee-filters-grid">
-            <label class="filter-field">
-              Centro
-              <div class="filter-control-row">
-                <select id="filter-comedor-centro" name="comedor_centro">
-                  <option value="">Todos los centros</option>
-                </select>
-                <button
-                  type="button"
-                  class="filter-reset-button"
-                  data-reset-filter="comedor_centro"
-                  aria-label="Restablecer centro"
-                  title="Restablecer"
-                >
-                  x
-                </button>
-              </div>
-            </label>
-            <label class="filter-field">
-              Buscar alumnado
-              <div class="filter-control-row">
-                <input
-                  id="filter-comedor-alumnado"
-                  name="comedor_alumnado"
-                  type="search"
-                  autocomplete="off"
-                  placeholder="Nombre o apellidos"
-                />
-                <button
-                  type="button"
-                  class="filter-reset-button"
-                  data-reset-filter="comedor_alumnado"
-                  aria-label="Restablecer busqueda"
-                  title="Restablecer"
-                >
-                  x
-                </button>
-              </div>
-            </label>
-          </form>
-
-          <div class="table-wrap nee-table-wrap">
-            <table class="nee-table">
-              <thead>
-                <tr>
-                  <th>Centro</th>
-                  <th>Alumnado</th>
-                  <th>Comedor</th>
-                </tr>
-              </thead>
-              <tbody id="comedor-table-body">
-                <tr>
-                  <td colspan="3" class="empty-state">Cargando alumnado...</td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
-
-          <div class="pagination-bar">
-            <p id="comedor-pagination-summary">Pagina 1 de 1</p>
-            <div class="pagination-controls">
-              <label>
-                Filas
-                <select id="comedor-page-size">
-                  <option value="25">25</option>
-                  <option value="50" selected>50</option>
-                  <option value="100">100</option>
-                  <option value="200">200</option>
-                </select>
-              </label>
-              <button id="comedor-previous-page" class="secondary-button" type="button">
-                Anterior
-              </button>
-              <button id="comedor-next-page" class="secondary-button" type="button">
-                Siguiente
-              </button>
-            </div>
-          </div>
-        </section>
 
         <section
           id="module-panel-actividades"
@@ -8724,57 +8544,36 @@
               <button id="activities-overlap-button" type="button" class="secondary-button">
                 Ver solapes
               </button>
-              <button id="open-activities-report-button" class="secondary-button" type="button">
-                Informe
-              </button>
-              <button
-                id="open-activities-personal-report-button"
-                class="secondary-button"
-                type="button"
-              >
-                Informe personal
-              </button>
-              <button
-                id="open-activities-schedule-report-button"
-                class="secondary-button"
-                type="button"
-              >
-                Informe horarios
+              <button id="open-activities-grouped-report-button" class="secondary-button" type="button">
+                Informes
               </button>
             </div>
             <p id="activities-list-summary" class="summary-chip activities-count-chip">Cargando actividades...</p>
           </div>
 
           <div id="activity-panel-backdrop" class="panel-backdrop hidden"></div>
-          <div id="activities-report-backdrop" class="panel-backdrop hidden"></div>
+          <div id="activities-grouped-report-backdrop" class="panel-backdrop hidden"></div>
           <aside
-            id="activities-report-panel"
+            id="activities-grouped-report-panel"
             class="report-panel hidden"
-            aria-labelledby="activities-report-title"
+            aria-labelledby="activities-grouped-report-title"
           >
             <div class="side-panel-header">
               <div class="section-heading">
                 <p class="eyebrow">Informe</p>
-                <h2 id="activities-report-title">Actividades por instalacion y semana</h2>
-                <p id="activities-report-summary">Usa los filtros del listado actual.</p>
+                <h2 id="activities-grouped-report-title">Informe de actividades</h2>
+                <p id="activities-grouped-report-summary">Usa los filtros del listado actual.</p>
               </div>
               <div class="header-actions">
                 <button
-                  id="download-activities-report-pdf-button"
+                  id="pdf-activities-grouped-report-button"
                   class="warm-button compact-button"
                   type="button"
                 >
-                  Descargar PDF
+                  PDF
                 </button>
                 <button
-                  id="download-activities-report-excel-button"
-                  class="warm-button compact-button"
-                  type="button"
-                >
-                  Descargar Excel
-                </button>
-                <button
-                  id="close-activities-report-button"
+                  id="close-activities-grouped-report-button"
                   class="secondary-button compact-button"
                   type="button"
                 >
@@ -8782,86 +8581,40 @@
                 </button>
               </div>
             </div>
-            <div id="activities-report-content" class="activities-report-content"></div>
+            <div class="activities-grouped-report-levels">
+              <label>
+                Agrupar por
+                <select data-activities-group-level="1">
+                  <option value="">Sin agrupar</option>
+                  <option value="contrato">Contrato</option>
+                  <option value="personal">Personal</option>
+                  <option value="instalacion">Instalación</option>
+                  <option value="puesto">Puesto</option>
+                </select>
+              </label>
+              <label>
+                Después por
+                <select data-activities-group-level="2">
+                  <option value="">Sin agrupar</option>
+                  <option value="contrato">Contrato</option>
+                  <option value="personal">Personal</option>
+                  <option value="instalacion">Instalación</option>
+                  <option value="puesto">Puesto</option>
+                </select>
+              </label>
+              <label>
+                Y después por
+                <select data-activities-group-level="3">
+                  <option value="">Sin agrupar</option>
+                  <option value="contrato">Contrato</option>
+                  <option value="personal">Personal</option>
+                  <option value="instalacion">Instalación</option>
+                  <option value="puesto">Puesto</option>
+                </select>
+              </label>
+            </div>
+            <div id="activities-grouped-report-content" class="activities-grouped-report-content"></div>
           </aside>
-          <div id="activities-schedule-report-backdrop" class="panel-backdrop hidden"></div>
-          <aside
-            id="activities-schedule-report-panel"
-            class="report-panel hidden"
-            aria-labelledby="activities-schedule-report-title"
-          >
-            <div class="side-panel-header">
-              <div class="section-heading">
-                <p class="eyebrow">Previsualizacion</p>
-                <h2 id="activities-schedule-report-title">Horarios de actividades</h2>
-                <p id="activities-schedule-report-summary">Usa los filtros del listado actual.</p>
-              </div>
-              <div class="header-actions">
-                <button
-                  id="download-activities-schedule-report-pdf-button"
-                  class="warm-button compact-button"
-                  type="button"
-                >
-                  Descargar PDF
-                </button>
-                <button
-                  id="activities-schedule-report-image-button"
-                  class="secondary-button compact-button"
-                  type="button"
-                >
-                  Ver PNG
-                </button>
-                <button
-                  id="close-activities-schedule-report-button"
-                  class="secondary-button compact-button"
-                  type="button"
-                >
-                  Cerrar
-                </button>
-              </div>
-            </div>
-            <div
-              id="activities-schedule-report-content"
-              class="activities-schedule-report-content"
-            ></div>
-          </aside>
-
-          <section id="activities-schedule-report-image-panel" class="detail-panel detail-panel-floating hidden">
-            <div id="activities-schedule-report-image-backdrop" class="detail-overlay"></div>
-            <div class="image-preview-dialog">
-              <div class="detail-header">
-                <div>
-                  <p class="eyebrow">Actividades</p>
-                  <h3>Vista previa PNG</h3>
-                </div>
-                <button
-                  id="close-activities-schedule-report-image-button"
-                  type="button"
-                  class="secondary-button"
-                >
-                  Cerrar
-                </button>
-              </div>
-              <div class="event-report-image-actions">
-                <button id="copy-activities-schedule-report-image-button" type="button">
-                  Copiar imagen
-                </button>
-                <button
-                  id="download-activities-schedule-report-image-button"
-                  class="secondary-button"
-                  type="button"
-                >
-                  Descargar PNG
-                </button>
-              </div>
-              <div class="event-report-image-preview">
-                <img
-                  id="activities-schedule-report-image-preview"
-                  alt="Vista previa del informe de horarios de actividades"
-                />
-              </div>
-            </div>
-          </section>
           <aside
             id="activity-create-panel"
             class="side-panel hidden"
@@ -10547,7 +10300,7 @@
     <script src="./shared/date-limits.js?v=20261202-1" defer></script>
     <script src="./list-scroll-keeper.js?v=20260930-1" defer></script>
     <script src="./suggest-keyboard.js?v=20261113-1" defer></script>
-    <script src="./concilia-integrated.js?v=20261217-1" defer></script>
+    <script src="./concilia-integrated.js?v=20261218-3" defer></script>
     <script src="./calendario-horas.js?v=20261202-1" defer></script>
     <script src="./facturacion.js?v=20261203-1" defer></script>
     <script src="./formacion.js?v=20261020-3" defer></script>
@@ -10555,7 +10308,7 @@
     <script src="./delitos-sexuales.js?v=20261118-7" defer></script>
     <script src="./word-a-pdf.js?v=20261117-1" defer></script>
     <script src="./rd723-anexo.js?v=20261118-3" defer></script>
-    <script src="./app.js?v=20261218-6" defer></script>
+    <script src="./app.js?v=20261218-8" defer></script>
     <script src="./programacion-carga.js?v=20261114-1" defer></script>
     <script src="./pasar-registros.js?v=20261125-9" defer></script>
   </body>

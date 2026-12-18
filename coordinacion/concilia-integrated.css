@@ -1446,10 +1446,8 @@ td {
 
 /* Solape: la misma persona en dos actividades a la vez. Mismo criterio
    visual que .record-row-solape/.record-overlap-badge en Registros. Se
-   aplica tanto al listado (.activities-table) como al informe de horarios
-   (.activities-schedule-report-table). */
-.activities-table tbody tr.activity-row-solape td,
-.activities-schedule-report-table tbody tr.activity-row-solape td {
+   aplica al listado (.activities-table); el informe de «Informes» tiene la suya. */
+.activities-table tbody tr.activity-row-solape td {
   background: rgba(220, 38, 38, 0.08);
 }
 
@@ -1513,7 +1511,7 @@ td {
   background: rgba(20, 40, 75, 0.28);
 }
 
-#activities-report-backdrop {
+#activities-grouped-report-backdrop {
   z-index: 80;
   background: rgba(244, 246, 249, 0.72);
 }
@@ -1629,79 +1627,100 @@ td {
   gap: 14px;
 }
 
-.activities-report-content {
-  display: grid;
-  gap: 22px;
+/* Como mucho, tan ancho como el panel principal de la web (.main-panel), y centrado. */
+#activities-grouped-report-panel {
+  width: min(1280px, calc(100% - 32px));
+  margin-inline: auto;
+  left: 0;
+  right: 0;
 }
 
-.report-installation-section {
-  display: grid;
+.activities-grouped-report-levels {
+  display: flex;
+  flex-wrap: wrap;
   gap: 10px;
+  margin: 12px 0;
 }
 
-.report-installation-section h3 {
-  margin: 0;
+.activities-grouped-report-levels label {
+  display: grid;
+  gap: 4px;
+  min-width: 170px;
+  font-weight: 800;
+}
+
+.activities-grouped-report-content {
+  overflow-x: auto;
+}
+
+.activities-grouped-report-table {
+  width: 100%;
+  min-width: 970px;
+}
+
+.activities-grouped-report-table th,
+.activities-grouped-report-table td {
+  padding: 6px 7px;
+  font-size: 0.78rem;
+  text-align: left;
+  vertical-align: top;
+}
+
+.activities-grouped-report-table td small,
+.activities-grouped-report-table th small {
+  display: block;
+  color: var(--muted);
+  font-size: 0.72rem;
+  font-weight: 600;
+}
+
+.activities-grouped-report-table .numeric-cell {
+  text-align: right;
+  white-space: nowrap;
+}
+
+.activities-grouped-report-table .activities-group-row th,
+.activities-grouped-report-table .activities-group-row td {
   color: var(--text);
+  font-weight: 800;
+}
+
+.activities-grouped-report-table .activities-group-row th span {
+  color: var(--muted);
+  font-weight: 700;
+}
+
+.activities-grouped-report-table .activities-group-row-1 > * {
+  background: #dbe6f3;
+}
+
+.activities-grouped-report-table .activities-group-row-2 > * {
+  background: #e9f0f8;
+}
+
+.activities-grouped-report-table .activities-group-row-2 th {
+  padding-left: 22px;
+}
+
+.activities-grouped-report-table .activities-group-row-3 > * {
+  background: #f5f8fc;
+}
+
+.activities-grouped-report-table .activities-group-row-3 th {
+  padding-left: 37px;
+}
+
+.activities-grouped-report-table tbody tr.activity-row-solape td {
+  background: rgba(220, 38, 38, 0.08);
 }
 
 .report-table-wrap {
   max-height: none;
 }
 
-.activities-report-table {
-  min-width: 1120px;
-  table-layout: fixed;
-}
-
-.activities-report-table .report-personal-id {
-  width: 56px;
-  font-weight: 700;
-  text-align: center;
-  vertical-align: top;
-}
-
-.activities-report-table tbody th {
-  position: sticky;
-  left: 0;
-  z-index: 1;
-  width: 230px;
-  background: #ffffff;
-  color: var(--text);
-}
-
-.activities-report-table tbody th small {
-  display: block;
-  margin-top: 3px;
-  color: var(--muted);
-  font-size: 0.78rem;
-  font-weight: 600;
-  line-height: 1.25;
-}
-
-.activities-report-table th:not(:first-child),
-.activities-report-table td:not(:first-child) {
-  text-align: center;
-}
-
-.report-week-cell {
-  color: transparent;
-  font-weight: 800;
-}
-
-.report-week-cell span,
 .report-totals-row span {
   font-size: 0.82rem;
   font-weight: 700;
-}
-
-.report-week-cell.complete {
-  color: #0d5137;
-  background: #cceedd;
-}
-
-.report-week-cell.partial {
-  color: #124270;
-  background: #d8ebff;
 }
 
 .report-totals-row th,
@@ -2121,4 +2140,23 @@ code {
   #students-table-body td:nth-last-child(-n + 4):not(:last-child) { display: none; }
   .student-name-cell .attendance-auth-chips { display: flex; }
   .attendance-table .attendance-check-cell { min-width: 44px; }
+}
+
+/* Alumnado no lectivo: la tabla reparte todo el ancho del panel (sin desplazamiento horizontal); «Alumnado» se lleva el resto. */
+.student-list-table { table-layout: fixed; min-width: 0; width: 100%; }
+.student-list-table .col-centro { width: 13%; }
+.student-list-table .col-semana { width: 9%; }
+.student-list-table .col-edad { width: 5%; }
+.student-list-table .col-grupo { width: 9%; }
+.student-list-table .col-comedor { width: 8%; }
+.student-list-table .col-nee { width: 6%; text-align: center; }
+.student-list-table .col-auth { width: 8%; text-align: center; }
+.student-list-table .col-acciones { width: 7%; }
+.student-list-table .student-inline-select { min-width: 0; width: 100%; }
+/* La etiqueta NEE bajo el nombre solo se ve donde la columna NEE esta oculta (movil). */
+.student-list-table .student-name-cell .student-nee-badge { display: none; }
+@media (max-width: 780px) {
+  .student-list-table { table-layout: auto; min-width: 760px; }
+  .student-list-table .col-nee { display: none; }
+  .student-list-table .student-name-cell .student-nee-badge { display: inline; }
 }

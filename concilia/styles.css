@@ -2860,3 +2860,22 @@ code {
   .student-name-cell .attendance-auth-chips { display: flex; }
   .attendance-table .attendance-check-cell { min-width: 44px; }
 }
+
+/* Alumnado no lectivo: la tabla reparte todo el ancho del panel (sin desplazamiento horizontal); «Alumnado» se lleva el resto. */
+.student-list-table { table-layout: fixed; min-width: 0; width: 100%; }
+.student-list-table .col-centro { width: 13%; }
+.student-list-table .col-semana { width: 9%; }
+.student-list-table .col-edad { width: 5%; }
+.student-list-table .col-grupo { width: 9%; }
+.student-list-table .col-comedor { width: 8%; }
+.student-list-table .col-nee { width: 6%; text-align: center; }
+.student-list-table .col-auth { width: 8%; text-align: center; }
+.student-list-table .col-acciones { width: 7%; }
+.student-list-table .student-inline-select { min-width: 0; width: 100%; }
+/* La etiqueta NEE bajo el nombre solo se ve donde la columna NEE esta oculta (movil). */
+.student-list-table .student-name-cell .student-nee-badge { display: none; }
+@media (max-width: 780px) {
+  .student-list-table { table-layout: auto; min-width: 760px; }
+  .student-list-table .col-nee { display: none; }
+  .student-list-table .student-name-cell .student-nee-badge { display: inline; }
+}
