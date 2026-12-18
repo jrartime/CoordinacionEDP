@@ -9,7 +9,7 @@
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png" />
-    <link rel="stylesheet" href="./fichajes.css?v=20261218-2" />
+    <link rel="stylesheet" href="./fichajes.css?v=20261218-3" />
   </head>
   <body>
     <header class="bar">
@@ -41,6 +41,10 @@
           <strong>Marcar a mano</strong>
           <span>Fecha, instalación, puesto y horas</span>
         </button>
+        <button id="choose-month" type="button" class="choice">
+          <strong>Mi mes</strong>
+          <span>Listado, resumen y calendario</span>
+        </button>
       </section>
 
       <section id="day-view" hidden>
@@ -54,6 +58,17 @@
         </nav>
         <p id="closed-note" class="hint" hidden>Mes cerrado: solo consulta.</p>
         <ul id="day-list" class="shifts"></ul>
+      </section>
+
+      <section id="month-view" hidden>
+        <nav class="day-nav">
+          <button id="prev-month" type="button" aria-label="Mes anterior">‹</button>
+          <div><strong id="month-title"></strong></div>
+          <button id="next-month" type="button" aria-label="Mes siguiente">›</button>
+        </nav>
+        <div id="month-summary" class="summary"></div>
+        <button id="calendar-button" type="button" class="primary wide" hidden>Ver calendario</button>
+        <ul id="month-list" class="shifts"></ul>
       </section>
     </main>
 
@@ -139,8 +154,16 @@
       </form>
     </dialog>
 
+    <dialog id="calendar">
+      <form method="dialog">
+        <img id="calendar-image" alt="Calendario del mes con las horas de cada día" />
+        <button id="calendar-download" type="button" class="primary">Descargar</button>
+        <button value="close">Cerrar</button>
+      </form>
+    </dialog>
+
     <script src="./config.js"></script>
     <script src="./shared/supabase-client.js"></script>
-    <script src="./fichajes.js?v=20261218-2" defer></script>
+    <script src="./fichajes.js?v=20261218-3" defer></script>
   </body>
 </html>
