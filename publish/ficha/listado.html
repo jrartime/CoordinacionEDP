@@ -1,19 +1,19 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="es">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Listado de fichajes EDP</title>
+    <title>Mis fichajes EDP</title>
     <link rel="manifest" href="./manifest.json" />
     <meta name="theme-color" content="#155dfc" />
     <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png" />
-    <link rel="stylesheet" href="./fichajes.css?v=20261218-4" />
-    <link rel="stylesheet" href="./listado.css?v=20261218-4" />
+    <link rel="stylesheet" href="./fichajes.css?v=20261218-5" />
+    <link rel="stylesheet" href="./listado.css?v=20261218-5" />
   </head>
   <body>
     <header class="bar">
       <a id="back-button" class="bar-button" href="./">‹ Volver</a>
-      <h1>Listado de fichajes</h1>
+      <h1>Mis fichajes</h1>
       <button id="logout-button" type="button" class="bar-button">Salir</button>
     </header>
 
@@ -23,7 +23,7 @@
               <section class="card">
                 <div class="card-header">
                   <p class="eyebrow">Fichajes</p>
-                  <h3>Registro de jornada por persona</h3>
+                  <h3>Mi registro de jornada</h3>
                 </div>
                 <div class="fw-filters">
                     <label for="fw-from">Desde
@@ -31,9 +31,6 @@
                     </label>
                     <label for="fw-to">Hasta
                       <input id="fw-to" type="date" />
-                    </label>
-                    <label for="fw-person">Persona o DNI
-                      <input id="fw-person" type="search" autocomplete="off" />
                     </label>
                     <label for="fw-place">Instalación
                       <select id="fw-place"></select>
@@ -47,21 +44,12 @@
                     <label for="fw-end-to">Salida hasta
                       <input id="fw-end-to" type="time" />
                     </label>
-                    <label for="fw-hours-min">Horas mínimas
-                      <input id="fw-hours-min" type="number" min="0" step="0.25" />
-                    </label>
-                    <label for="fw-hours-max">Horas máximas
-                      <input id="fw-hours-max" type="number" min="0" step="0.25" />
-                    </label>
-                    <label for="fw-state">Estado
-                      <select id="fw-state"><option value="">Todos</option><option value="fichaje">Fichado</option><option value="prevision">Previsión</option><option value="editado">Editado</option></select>
-                    </label>
-                    <label for="fw-origin">Origen
-                      <select id="fw-origin"><option value="fichaje">Fichajes</option><option value="importado">Importados</option><option value="">Todos</option></select>
+                    <label for="fw-type">Jornada
+                      <select id="fw-type"><option value="">Todas</option><option>Normal</option><option>Vacaciones</option><option>Festivo</option><option>Otro</option></select>
                     </label>
                 </div>
                 <div class="results-summary">
-                    <article class="summary-chip"><span class="summary-label">Personas</span><strong id="fw-total-people">0</strong></article>
+                    <article class="summary-chip"><span class="summary-label">Días</span><strong id="fw-total-days">0</strong></article>
                     <article class="summary-chip"><span class="summary-label">Registros</span><strong id="fw-total-rows">0</strong></article>
                     <article class="summary-chip"><span class="summary-label">Horas</span><strong id="fw-total-hours">0</strong></article>
                     <button id="fw-reload" type="button" class="secondary-button">Actualizar</button>
@@ -92,6 +80,6 @@
 
     <script src="./config.js"></script>
     <script src="./shared/supabase-client.js"></script>
-    <script src="./listado.js?v=20261218-4" defer></script>
+    <script src="./listado.js?v=20261218-5" defer></script>
   </body>
 </html>
