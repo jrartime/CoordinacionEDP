@@ -4534,7 +4534,7 @@ function applyControlFiltersToQuery(query, filters, options = {}) {
   }
 
   // Las previsiones y los fichajes borrados no son partes de horas.
-  query = query.eq("estado", "fichaje").or("origen.eq.importado,eliminado.is.false");
+  query = query.eq("estado", "fichaje").or("origen.neq.fichaje,eliminado.is.false");
 
   if (filters.dateFrom) {
     query = query.gte("fecha", filters.dateFrom);
@@ -4553,7 +4553,7 @@ function applyControlFiltersToQuery(query, filters, options = {}) {
   }
 
   if (filters.origen) {
-    query = query.eq("origen", filters.origen);
+    query = filters.origen === "fichaje" ? query.eq("origen", "fichaje") : query.neq("origen", "fichaje");
   }
 
   return query;
@@ -6282,6 +6282,7 @@ async function copyControlTotalsListingImage(index, listing) {
 
 
 function clearControlImportPreview() {
+  window.CargaFichajes?.limpiar();
   pendingControlImport = null;
   filteredControlImportRecords = [];
   controlImportPreviewCard?.classList.add("hidden");
@@ -6679,6 +6680,13 @@ async function prepareControlImportFromCsv(file) {
     return;
   }
 
+  // El export del portal y los partes sin id van por la carga única (carga-fichajes.js).
+  if (window.CargaFichajes.esPortal(rows)) {
+    clearControlImportPreview();
+    await window.CargaFichajes.abrir(file.name, window.CargaFichajes.leerPortal(rows), "portal");
+    return;
+  }
+
   const headerAliases = {
     id: "id",
     personal: "personal",
@@ -6727,10 +6735,9 @@ async function prepareControlImportFromCsv(file) {
 
   const importShape = getControlImportRowsAndHeaders(rows, headerAliases);
   const normalizedHeaders = importShape.headers;
-  const requiredHeaders = ["id", "personal", "dni", "centro", "puesto", "fecha", "hora_inicio"];
   const effectiveRequiredHeaders = importShape.requiresExistingId
-    ? requiredHeaders
-    : requiredHeaders.filter((header) => header !== "id");
+    ? ["id", "personal", "dni", "centro", "puesto", "fecha", "hora_inicio"]
+    : ["fecha", "hora_inicio"];
   const missingHeaders = effectiveRequiredHeaders.filter((header) => !normalizedHeaders.includes(header));
 
   if (missingHeaders.length) {
@@ -6739,6 +6746,27 @@ async function prepareControlImportFromCsv(file) {
       `El CSV no tiene las columnas obligatorias: ${missingHeaders.join(", ")}.`,
       "error"
     );
+    return;
+  }
+
+  if (!importShape.requiresExistingId) {
+    clearControlImportPreview();
+    const filas = rows
+      .slice(importShape.sourceFormat === "registros" ? 1 : 0)
+      .map((row) => mapImportedControlRow(row, normalizedHeaders, { allowMissingId: true }))
+      .filter((row) => row && (row.personal || row.dni) && row.fecha && row.hora_inicio)
+      .map((row) => ({
+        persona: row.personal,
+        dni: row.dni,
+        centro: row.centro,
+        puesto: row.puesto,
+        fecha: row.fecha,
+        hora_inicio: row.hora_inicio,
+        hora_fin: row.hora_fin || null,
+        tipo_jornada: row.tipo_jornada,
+        observacion: row.observacion,
+      }));
+    await window.CargaFichajes.abrir(file.name, filas, "easyges");
     return;
   }
 
@@ -6775,7 +6803,6 @@ async function prepareControlImportFromCsv(file) {
   pendingControlImport = {
     fileName: file.name,
     records,
-    needsIdAssignment: !importShape.requiresExistingId,
     minDate: sortedDates[0] || "",
     maxDate: sortedDates[sortedDates.length - 1] || "",
   };
@@ -6804,57 +6831,7 @@ async function importPreparedControlRecords() {
     return;
   }
 
-  // Un CSV sin id crea filas nuevas con id propio, así que cargar dos veces el
-  // mismo parte duplicaba todas sus filas (pasó con octubre de 2026: 428 grupos
-  // idénticos). Se descartan las que ya están en la tabla y las repetidas dentro
-  // del propio fichero. Un CSV con id sigue siendo un upsert: actualiza, no duplica.
-  let recordsToImport = records;
-  let skippedExisting = 0;
-  let skippedInFile = 0;
-  if (pendingControlImport.needsIdAssignment) {
-    const dates = records.map((record) => record.fecha).filter(Boolean).sort();
-    let existingKeys;
-    try {
-      existingKeys = await fetchExistingControlRecordKeys(supabase, dates[0], dates[dates.length - 1]);
-    } catch (error) {
-      setStatus(
-        `No se pudo comprobar qué registros ya existen, así que no se importa nada: ${error.message}`,
-        "error"
-      );
-      return;
-    }
-    const seenInFile = new Set();
-    recordsToImport = records.filter((record) => {
-      const key = getControlRecordDuplicateKey(record);
-      if (existingKeys.has(key)) {
-        skippedExisting += 1;
-        return false;
-      }
-      if (seenInFile.has(key)) {
-        skippedInFile += 1;
-        return false;
-      }
-      seenInFile.add(key);
-      return true;
-    });
-
-    if (!recordsToImport.length) {
-      clearControlImportPreview();
-      setStatus(
-        `No hay registros nuevos: los ${records.length} del CSV ya estaban cargados${
-          skippedInFile ? ` (o repetidos en el fichero: ${skippedInFile})` : ""
-        }. No se ha importado nada.`,
-        "success"
-      );
-      return;
-    }
-
-    // El id de las filas nuevas lo pone la base: calcular max+1 aquí chocaba
-    // con los fichajes que entran a la vez.
-    recordsToImport.forEach((record) => {
-      if (!record.id) delete record.id;
-    });
-  }
+  const recordsToImport = records;
 
   // El centro del CSV se traduce al nombre oficial de instalaciones y se guarda
   // su id. Los que no se reconocen se importan tal cual, sin id, y se avisa.
@@ -6890,69 +6867,13 @@ async function importPreparedControlRecords() {
   await fetchControlFilterOptions();
   await fetchControlRecords();
   clearControlImportPreview();
-  const skippedNote =
-    skippedExisting || skippedInFile
-      ? ` Omitidos: ${skippedExisting} que ya existían y ${skippedInFile} repetidos en el CSV.`
-      : "";
   const unknownNote = unknownCentros.size
     ? ` Centros sin instalación reconocida (quedan sin id): ${[...unknownCentros].join("; ")}.`
     : "";
   setStatus(
-    `CSV importado correctamente. Registros nuevos: ${recordsToImport.length}.${skippedNote}${unknownNote}`,
+    `CSV importado correctamente. Registros actualizados: ${recordsToImport.length}.${unknownNote}`,
     unknownCentros.size ? "error" : "success"
   );
-}
-
-// Clave con la que se decide que dos filas de Control personal son la misma:
-// persona, día, horas, centro, puesto, tipo de jornada y observación, sin
-// distinguir mayúsculas ni espacios sobrantes.
-function getControlRecordDuplicateKey(row) {
-  const time = (value) => {
-    const text = value ? String(value).trim() : "";
-    return /^\d{1,2}:\d{2}$/.test(text) ? `${text.padStart(5, "0")}:00` : text.slice(0, 8);
-  };
-  return [
-    String(row.dni ?? "").toUpperCase(),
-    row.fecha,
-    time(row.hora_inicio),
-    time(row.hora_fin),
-    row.puesto,
-    row.tipo_jornada,
-    row.observacion,
-  ]
-    .map((part) =>
-      String(part ?? "")
-        .normalize("NFD")
-        .replace(/[̀-ͯ]/g, "")
-        .trim()
-        .toLowerCase()
-    )
-    .join("|");
-}
-
-// Las filas ya guardadas entre dos fechas, como conjunto de claves. Si falla
-// la lectura se propaga el error: importar a ciegas es lo que duplicaba.
-async function fetchExistingControlRecordKeys(supabase, minDate, maxDate) {
-  const keys = new Set();
-  const pageSize = 1000;
-  for (let from = 0; ; from += pageSize) {
-    const { data, error } = await supabase
-      .from("registros_horarios")
-      .select("dni,fecha,hora_inicio,hora_fin,centro,puesto,tipo_jornada,observacion")
-      .eq("eliminado", false)
-      .gte("fecha", minDate)
-      .lte("fecha", maxDate)
-      .order("id", { ascending: true })
-      .range(from, from + pageSize - 1);
-    if (error) {
-      throw error;
-    }
-    (data ?? []).forEach((row) => keys.add(getControlRecordDuplicateKey(row)));
-    if (!data || data.length < pageSize) {
-      break;
-    }
-  }
-  return keys;
 }
 
 function resetProgrammingPreview() {
@@ -10692,7 +10613,7 @@ async function applyControlBulkAssignment() {
       .from("registros_horarios")
       .update(payload)
       .in("id", ids.slice(offset, offset + 500))
-      .eq("origen", "importado")
+      .neq("origen", "fichaje")
       .select("id");
     if (error) {
       setStatus(`No se pudieron actualizar todos los registros: ${error.message}`, "error");
@@ -10771,7 +10692,7 @@ async function deleteSelectedControlRecords() {
     .from("registros_horarios")
     .delete()
     .in("id", ids)
-    .eq("origen", "importado")
+    .neq("origen", "fichaje")
     .select("id");
   if (error) {
     setStatus(`No se pudieron borrar los registros seleccionados: ${error.message}`, "error");
@@ -10800,12 +10721,12 @@ async function deleteFilteredControlRecords() {
   try {
     const supabase = await getSupabaseClient();
     countQuery = applyControlFiltersToQuery(
-      supabase.from("registros_horarios").select("id", { count: "exact", head: true }).eq("origen", "importado"),
+      supabase.from("registros_horarios").select("id", { count: "exact", head: true }).neq("origen", "fichaje"),
       filters,
       { requireDateRange: true }
     );
     deleteQuery = applyControlFiltersToQuery(
-      supabase.from("registros_horarios").delete().eq("origen", "importado"),
+      supabase.from("registros_horarios").delete().neq("origen", "fichaje"),
       filters,
       { requireDateRange: true }
     );

@@ -306,7 +306,7 @@ begin
         from coordinacion.registros_horarios f
         where not f.eliminado and f.fecha between v_ini and v_fin
           and ((f.origen = 'fichaje' and f.personal_id = v_yo)
-            or (f.origen = 'importado' and f.dni = v_dni))
+            or (f.origen <> 'fichaje' and f.dni = v_dni))
       ) x), '[]'::jsonb)
   );
 end;
