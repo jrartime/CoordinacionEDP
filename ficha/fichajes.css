@@ -151,3 +151,11 @@ a.choice.roll { margin-top: 18px; background: #00786f; border-color: #00786f; co
 .pupil-fields { display: grid; gap: 10px; }
 .pupil-fields label.pupil-inline { display: flex; justify-content: space-between; align-items: center; }
 .pupil-inline input { width: 24px; height: 24px; min-height: 0; }
+
+/* Guía de cada pantalla. */
+.help-button { grid-column: 3; grid-row: 1; justify-self: start; width: 34px; min-height: 34px; padding: 0; border-radius: 50%; font-weight: 700; color: #155dfc; }
+.help-button.inline { width: 30px; min-height: 30px; margin-left: 10px; vertical-align: middle; font-size: 0.95rem; }
+dialog.guia h2 { margin: 0 0 12px; }
+dialog.guia dl { margin: 0 0 16px; }
+dialog.guia dt { font-weight: 700; margin-top: 12px; }
+dialog.guia dd { margin: 2px 0 0; color: #4a5565; font-size: 0.95rem; line-height: 1.4; }
