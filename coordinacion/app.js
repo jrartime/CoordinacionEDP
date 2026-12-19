@@ -1462,6 +1462,7 @@ const controlPersonalSuggestions = document.querySelector("#control-personal-sug
 const controlCentroInput = document.querySelector("#control-centro");
 const controlPuestoInput = document.querySelector("#control-puesto");
 const controlOriginInput = document.querySelector("#control-origen");
+const controlStateInput = document.querySelector("#control-estado");
 const controlPeopleCount = document.querySelector("#control-people-count");
 const controlRecordsTable = document.querySelector("#control-records-table");
 const controlClearFiltersButton = document.querySelector("#control-clear-filters-button");
@@ -1991,6 +1992,7 @@ let controlResultsTruncated = false;
 let controlCurrentPage = 1;
 let controlPageSize = Number(controlPageSizeSelect?.value || 25);
 let controlSummaryRows = [];
+let controlPlanned = { count: 0, minutes: 0, names: [] };
 let controlViewMode = "table";
 let controlPersonViewRecords = [];
 let controlPersonGroups = [];
@@ -3864,6 +3866,10 @@ function buildControlTotalsFilterSummary(filters) {
     parts.push(`Puesto: ${filters.puesto}`);
   }
 
+  if (filters.estado) {
+    parts.push(filters.estado === "prevision" ? "Previsiones" : "Realizados");
+  }
+
   if (filters.origen) {
     parts.push(`Origen: ${filters.origen === "fichaje" ? "Fichajes" : "Importados"}`);
   }
@@ -3903,6 +3909,10 @@ function getControlWeekdayInfo(value) {
     className: weekdayClass,
     ...(weekdays[weekday] ?? { label: "Día sin identificar", letter: "-", color: "#001f54" }),
   };
+}
+
+function controlPlannedTag(row) {
+  return row.estado === "prevision" ? ` <span class="control-planned-tag">Previsión</span>` : "";
 }
 
 function renderControlRecords(rows) {
@@ -3954,7 +3964,7 @@ function renderControlRecords(rows) {
           <td>${escapeHtml(row.personal_resolved || getResolvedControlPersonal(row) || "")}</td>
           <td>${escapeHtml(row.centro || "")}</td>
           <td>${escapeHtml(row.puesto || "")}</td>
-          <td>${escapeHtml(formatDisplayDate(row.fecha))}</td>
+          <td>${escapeHtml(formatDisplayDate(row.fecha))}${controlPlannedTag(row)}</td>
           <td>${escapeHtml(formatHourValue(row.hora_inicio))}</td>
           <td>${escapeHtml(formatHourValue(row.hora_fin))}</td>
           <td>${escapeHtml(workedHours)}</td>
@@ -4207,7 +4217,7 @@ function openControlTotalsPanel() {
   void (async () => {
     try {
       setStatus("Preparando informe por personal...");
-      renderControlTotalsPanel(await fetchAllFilteredControlRecordsForBulk());
+      renderControlTotalsPanel(await fetchControlReportRows());
     } catch (error) {
       setStatus(`No se pudo generar el informe por personal: ${error.message}`, "error");
     }
@@ -4237,12 +4247,18 @@ function buildControlPersonGroups(rows) {
     const name = String(row.personal_resolved ?? getResolvedControlPersonal(row)).trim() || "Sin nombre";
 
     if (!groups.has(key)) {
-      groups.set(key, { key, name, minutes: 0, count: 0, rows: [] });
+      groups.set(key, { key, name, minutes: 0, count: 0, plannedMinutes: 0, plannedCount: 0, rows: [] });
     }
 
     const group = groups.get(key);
-    group.minutes += calculateWorkedMinutes(row.hora_inicio, row.hora_fin);
-    group.count += 1;
+    const minutes = calculateWorkedMinutes(row.hora_inicio, row.hora_fin);
+    if (row.estado === "prevision") {
+      group.plannedMinutes += minutes;
+      group.plannedCount += 1;
+    } else {
+      group.minutes += minutes;
+      group.count += 1;
+    }
     group.rows.push(row);
   });
 
@@ -4275,11 +4291,22 @@ function renderControlPersonList() {
           data-control-person-key="${escapeHtml(group.key)}"
         >
           <span class="control-person-list-name">${escapeHtml(group.name)}</span>
-          <span class="control-person-list-meta">${escapeHtml(formatMinutesAsHours(group.minutes))} · ${group.count} fich.</span>
+          <span class="control-person-list-meta">${escapeHtml(formatMinutesAsHours(group.minutes))} · ${group.count} fich.${
+            group.plannedCount
+              ? ` · ${escapeHtml(formatMinutesAsHours(group.plannedMinutes))} previstas`
+              : ""
+          }</span>
         </button>
       `
     )
     .join("");
+}
+
+function controlPersonKpi(label, value, accent) {
+  return `<article class="control-person-kpi-card${accent ? " control-person-kpi-card-accent" : ""}">
+    <span class="control-person-kpi-label">${label}</span>
+    <strong>${escapeHtml(value)}</strong>
+  </article>`;
 }
 
 function renderControlPersonDetail() {
@@ -4314,7 +4341,7 @@ function renderControlPersonDetail() {
               aria-label="${escapeHtml(weekday.label)}"
             >${escapeHtml(weekday.letter)}</span>
           </td>
-          <td>${escapeHtml(formatDisplayDate(row.fecha))}</td>
+          <td>${escapeHtml(formatDisplayDate(row.fecha))}${controlPlannedTag(row)}</td>
           <td>${escapeHtml(row.centro || "")}</td>
           <td>${escapeHtml(formatHourValue(row.hora_inicio))}</td>
           <td>${escapeHtml(formatHourValue(row.hora_fin))}</td>
@@ -4330,14 +4357,22 @@ function renderControlPersonDetail() {
       <h4>${escapeHtml(group.name)}</h4>
     </div>
     <div class="control-person-detail-kpis">
-      <article class="control-person-kpi-card">
-        <span class="control-person-kpi-label">Jornadas</span>
-        <strong>${group.count}</strong>
-      </article>
-      <article class="control-person-kpi-card control-person-kpi-card-accent">
-        <span class="control-person-kpi-label">Horas trabajadas</span>
-        <strong>${escapeHtml(formatMinutesAsHours(group.minutes))}</strong>
-      </article>
+      ${[
+        ["Jornadas hechas", group.count, true],
+        ["Jornadas previstas", group.plannedCount],
+        ["Jornadas total", group.count + group.plannedCount],
+      ]
+        .map(([label, value, accent]) => controlPersonKpi(label, value, accent))
+        .join("")}
+    </div>
+    <div class="control-person-detail-kpis">
+      ${[
+        ["Horas hechas", formatMinutesAsHours(group.minutes), true],
+        ["Horas previstas", formatMinutesAsHours(group.plannedMinutes)],
+        ["Horas total", formatMinutesAsHours(group.minutes + group.plannedMinutes)],
+      ]
+        .map(([label, value, accent]) => controlPersonKpi(label, value, accent))
+        .join("")}
     </div>
     <div class="table-wrapper">
       <table>
@@ -4411,11 +4446,23 @@ function updateControlPaginationUi(totalItems, visibleItems) {
   if (controlPeopleCount) {
     controlPeopleCount.textContent = controlResultsTruncated
       ? "-"
-      : String(controlSummaryRows.length);
+      : String(
+          new Set(
+            [...controlSummaryRows.map((row) => row.personal), ...controlPlanned.names].map(normalizeSearchText)
+          ).size
+        );
   }
   if (controlPageCount) {
     controlPageCount.textContent = String(visibleItems);
   }
+  const split = (id, value) => {
+    const node = document.querySelector(id);
+    if (node) node.textContent = controlResultsTruncated ? "-" : value;
+  };
+  split("#control-worked-count", String(Math.max(totalItems - controlPlanned.count, 0)));
+  split("#control-planned-count", String(controlPlanned.count));
+  split("#control-worked-hours", formatMinutesAsHours(controlRecordsTotalMinutes - controlPlanned.minutes));
+  split("#control-planned-hours", formatMinutesAsHours(controlPlanned.minutes));
   controlTotalHours.textContent = controlResultsTruncated
     ? "Acota filtros"
     : formatMinutesAsHours(controlRecordsTotalMinutes);
@@ -4433,6 +4480,7 @@ function buildControlFilters() {
     centro: controlCentroInput.value.trim(),
     puesto: controlPuestoInput.value.trim(),
     origen: controlOriginInput?.value ?? "",
+    estado: controlStateInput?.value ?? "",
   };
 }
 
@@ -4533,8 +4581,11 @@ function applyControlFiltersToQuery(query, filters, options = {}) {
     throw new Error("Selecciona al menos una fecha para limitar la operacion.");
   }
 
-  // Las previsiones y los fichajes borrados no son partes de horas.
-  query = query.eq("estado", "fichaje").or("origen.neq.fichaje,eliminado.is.false");
+  // Salen realizados y previsiones, marcadas; los fichajes borrados, no.
+  query = query.or("origen.neq.fichaje,eliminado.is.false");
+  if (filters.estado) {
+    query = query.eq("estado", filters.estado);
+  }
 
   if (filters.dateFrom) {
     query = query.gte("fecha", filters.dateFrom);
@@ -4618,14 +4669,33 @@ function applyControlSortToQuery(query) {
   );
 }
 
+// Horas hechas (resumen) y, aparte, las previsiones con los mismos filtros.
 async function fetchControlSummary(filters) {
+  controlPlanned = { count: 0, minutes: 0, names: [] };
+  const [, planned] = await Promise.all([
+    fetchControlWorkedSummary(filters),
+    filters.estado === "fichaje" ? [] : fetchAllFilteredControlRecordsForBulk({ estado: "prevision" }),
+  ]);
+  controlPlanned = {
+    count: planned.length,
+    minutes: planned.reduce((total, row) => total + calculateWorkedMinutes(row.hora_inicio, row.hora_fin), 0),
+    names: planned.map((row) => String(row.personal ?? "Sin nombre")),
+  };
+  controlRecordsTotalMinutes += controlPlanned.minutes;
+}
+
+async function fetchControlWorkedSummary(filters) {
   controlSummaryRows = [];
   controlRecordsTotalMinutes = 0;
+
+  if (filters.estado === "prevision") {
+    return;
+  }
 
   // El resumen del servidor no distingue el origen: con ese filtro se calcula aquí.
   if (filters.origen) {
     const byPerson = new Map();
-    for (const row of await fetchAllFilteredControlRecordsForBulk()) {
+    for (const row of await fetchAllFilteredControlRecordsForBulk({ estado: "fichaje" })) {
       const personal = String(row.personal ?? "Sin nombre");
       const item = byPerson.get(personal) ?? { personal, total_minutes: 0, record_count: 0 };
       item.total_minutes += calculateWorkedMinutes(row.hora_inicio, row.hora_fin);
@@ -4664,12 +4734,20 @@ async function fetchControlSummary(filters) {
   );
 }
 
-async function fetchAllFilteredControlRecordsForBulk() {
+// Los informes suman horas hechas: las previsiones sólo entran si se piden.
+async function fetchControlReportRows() {
+  const rows = await fetchAllFilteredControlRecordsForBulk();
+  return buildControlFilters().estado === "prevision"
+    ? rows
+    : rows.filter((row) => row.estado !== "prevision");
+}
+
+async function fetchAllFilteredControlRecordsForBulk(overrides = {}) {
   if (!currentSession) {
     return [];
   }
 
-  const filters = buildControlFilters();
+  const filters = { ...buildControlFilters(), ...overrides };
   await fetchControlPersonalLookup();
   const supabase = await getSupabaseClient();
   const pageSize = 1000;
@@ -4681,7 +4759,7 @@ async function fetchAllFilteredControlRecordsForBulk() {
     let query = supabase
       .from("registros_horarios")
       .select(
-        "id, personal, dni, centro, puesto, fecha, hora_inicio, hora_fin, tipo_jornada, observacion, eliminado, control, origen"
+        "id, personal, dni, centro, puesto, fecha, hora_inicio, hora_fin, tipo_jornada, observacion, eliminado, control, origen, estado"
       )
       .range(offset, offset + pageSize - 1);
     query = applyControlFiltersToQuery(query, filters);
@@ -5694,7 +5772,7 @@ function exportControlRecordsToCsv() {
   void (async () => {
     try {
       setStatus("Preparando CSV de control personal...");
-      const rows = await fetchAllFilteredControlRecordsForBulk();
+      const rows = await fetchControlReportRows();
       if (!rows.length) {
         setStatus("No hay registros filtrados de control personal para exportar.", "error");
         return;
@@ -5747,7 +5825,7 @@ function exportControlRecordsToPdf() {
   void (async () => {
     try {
       setStatus("Preparando PDF de control personal...");
-      const rows = await fetchAllFilteredControlRecordsForBulk();
+      const rows = await fetchControlReportRows();
       if (!rows.length) {
         setStatus("No hay registros filtrados de control personal para exportar.", "error");
         return;
@@ -5916,7 +5994,7 @@ function getControlReportImageFileName(personName, dateFrom, dateTo) {
 }
 
 async function getSelectedControlPersonalReportData() {
-  const rows = await fetchAllFilteredControlRecordsForBulk();
+  const rows = await fetchControlReportRows();
   if (!rows.length) {
     throw new Error("No hay registros filtrados de control personal para generar el PNG.");
   }
@@ -11403,7 +11481,7 @@ async function fetchControlRecords() {
   let query = supabase
     .from("registros_horarios")
     .select(
-      "id, personal, dni, centro, puesto, fecha, hora_inicio, hora_fin, tipo_jornada, observacion, eliminado, control, origen",
+      "id, personal, dni, centro, puesto, fecha, hora_inicio, hora_fin, tipo_jornada, observacion, eliminado, control, origen, estado",
       { count: "exact" }
     )
     .range(from, to);
@@ -35425,6 +35503,7 @@ function clearControlFilters() {
   controlCentroInput.value = "";
   controlPuestoInput.value = "";
   if (controlOriginInput) controlOriginInput.value = "";
+  if (controlStateInput) controlStateInput.value = "";
   controlCurrentPage = 1;
   controlPersonalSuggestions?.classList.add("hidden");
   updateControlPersonalClear();
@@ -35440,6 +35519,7 @@ function resetSingleControlFilter(filterName) {
     centro: controlCentroInput,
     puesto: controlPuestoInput,
     origen: controlOriginInput,
+    estado: controlStateInput,
   };
 
   const field = fieldMap[filterName];
@@ -37541,6 +37621,7 @@ function initControlFilters() {
   controlCentroInput.value = "";
   controlPuestoInput.value = "";
   if (controlOriginInput) controlOriginInput.value = "";
+  if (controlStateInput) controlStateInput.value = "";
   controlCurrentPage = 1;
 }
 
