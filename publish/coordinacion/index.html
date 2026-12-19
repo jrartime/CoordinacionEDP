@@ -32,7 +32,7 @@
     <link rel="preconnect" href="https://esm.sh" />
     <link rel="preconnect" href="https://qjqhnjgznrtsgfowkzvw.supabase.co" />
     <link rel="stylesheet" href="./concilia-integrated.css?v=20261218-3" />
-    <link rel="stylesheet" href="./styles.css?v=20261219-9" />
+    <link rel="stylesheet" href="./styles.css?v=20261219-11" />
   </head>
   <body>
     <script>
@@ -9647,7 +9647,7 @@
             <div class="detail-header">
               <div>
                 <p class="eyebrow">Control fichajes</p>
-                <h3>Cargar datos desde CSV</h3>
+                <h3>Actualizar registros desde CSV</h3>
               </div>
               <div class="detail-header-actions">
                 <button
@@ -9659,36 +9659,6 @@
                 </button>
               </div>
             </div>
-
-            <form id="control-import-form" class="detail-form">
-              <label>
-                Archivo CSV
-                <input
-                  id="control-import-csv-input"
-                  type="file"
-                  accept=".csv,text/csv"
-                  required
-                />
-              </label>
-
-              <p class="inline-note">
-                Puedes cargar un CSV exportado de registros o un CSV de control horario con
-                columnas de personal, DNI, centro, puesto, fecha, hora de inicio y hora de fin.
-              </p>
-
-              <div class="detail-actions">
-                <button
-                  id="control-import-cancel-button"
-                  type="button"
-                  class="secondary-button"
-                >
-                  Cancelar
-                </button>
-                <button id="control-import-process-button" type="submit">
-                  Procesar archivo
-                </button>
-              </div>
-            </form>
 
             <section id="control-import-preview-card" class="programming-import-preview hidden">
               <div class="programming-import-preview-header">
@@ -9764,7 +9734,6 @@
                 </button>
               </div>
             </section>
-            <section id="carga-fichajes" class="programming-import-preview hidden"></section>
           </aside>
         </section>
 
@@ -10292,8 +10261,8 @@
     <script src="./delitos-sexuales.js?v=20261118-7" defer></script>
     <script src="./word-a-pdf.js?v=20261117-1" defer></script>
     <script src="./rd723-anexo.js?v=20261118-3" defer></script>
-    <script src="./app.js?v=20261219-10" defer></script>
-    <script src="./carga-fichajes.js?v=20261219-10" defer></script>
+    <script src="./app.js?v=20261219-11" defer></script>
+    <script src="./carga-fichajes.js?v=20261219-11" defer></script>
     <script src="./programacion-carga.js?v=20261114-1" defer></script>
     <script src="./pasar-registros.js?v=20261125-9" defer></script>
   </body>

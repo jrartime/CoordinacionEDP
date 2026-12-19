@@ -1,9 +1,8 @@
-// Carga única de fichajes (Control fichajes → «Cargar datos»). El navegador sólo lee el archivo;
+// Carga única de fichajes (Control fichajes → «Cargar datos»), como asistente:
+// archivo → instalaciones → personal → puestos → revisar. El navegador sólo lee el archivo;
 // quién, dónde, repetidos y choques los decide coordinacion.fichajes_cargar(), primero en
 // simulación y, al confirmar, grabando. Usa las utilidades de app.js.
 window.CargaFichajes = (() => {
-  const caja = document.querySelector("#carga-fichajes");
-
   const PROBLEMAS = {
     persona: "No se reconoce la persona",
     nombre: "El DNI es de otra persona",
@@ -25,7 +24,12 @@ window.CargaFichajes = (() => {
   ];
   const DECIDIBLES = ["cambio", "choque", "archivo", "duracion"];
   const PASO = 100;
+  const PASOS = ["Archivo", "Instalaciones", "Personal", "Puestos", "Revisar"];
 
+  let dialog = null;
+  let archivo = null;
+  let fuente = "easyges";
+  let ocupadoLectura = false;
   let carga = null;
   let catalogos = null;
 
@@ -99,7 +103,7 @@ window.CargaFichajes = (() => {
     const supabase = await getSupabaseClient();
     const { data, error } = await supabase.rpc("fichajes_cargar", {
       p_fuente: carga.fuente,
-      p_filas: carga.filas,
+      p_filas: carga.filas.map(({ omite, decision, ...fila }) => ({ ...fila, accion: omite.size ? "omitir" : decision ?? null })),
       p_simular: simular,
       p_borrar: [...carga.borrar],
     });
@@ -124,7 +128,7 @@ window.CargaFichajes = (() => {
       actual.ocupado = false;
       actual.resultado = null;
       pintar();
-      setStatus(`No se pudo revisar el archivo: ${error.message}`, "error");
+      aviso(`No se pudo revisar el archivo: ${error.message}`, "error");
     }
   }
 
@@ -143,33 +147,16 @@ window.CargaFichajes = (() => {
   function controles(res) {
     if (res.estado !== "pendiente" && res.estado !== "omitida") return "";
     const fila = carga.filas[res.n - 1];
+    if (fila.omite.size) return "<small>Marcada «No cargar» en un paso anterior.</small>";
     const tiene = (codigo) => res.problemas.includes(codigo);
-    const partes = [];
-    if (res.estado === "pendiente") {
-      if (tiene("persona")) {
-        partes.push(`<input type="text" list="carga-fichajes-personas" data-campo="persona" data-n="${res.n}" placeholder="Buscar persona…" />`);
-      }
-      if (tiene("nombre")) {
-        partes.push(`<button type="button" class="secondary-button" data-accion="confirmar" data-n="${res.n}">Es ${esc(res.persona)}</button>`);
-      }
-      if (tiene("instalacion")) {
-        partes.push(`<select data-campo="instalacion_id" data-n="${res.n}">${opciones(catalogos.instalaciones, "instalacion", "Instalación…")}</select>`);
-      }
-      if (tiene("puesto")) {
-        partes.push(`<select data-campo="puesto_id" data-n="${res.n}">${opciones(catalogos.puestos, "puesto", "Puesto…")}</select>`);
-      }
-    }
     const decidible = DECIDIBLES.some(tiene);
-    const acciones = [["", decidible ? "Qué hacer…" : "Cargar si se completa"]];
+    const acciones = [["", decidible ? "Qué hacer…" : "Cargar"]];
     if (decidible) acciones.push(["cargar", "Cargar"]);
     if (tiene("cambio") || tiene("choque")) acciones.push(["sustituir", "Sustituir lo que hay"]);
     acciones.push(["omitir", "Omitir"]);
-    partes.push(
-      `<select data-campo="accion" data-n="${res.n}">${acciones
-        .map(([valor, texto]) => `<option value="${valor}"${(fila.accion ?? "") === valor ? " selected" : ""}>${texto}</option>`)
-        .join("")}</select>`
-    );
-    return partes.join("");
+    return `<select data-campo="decision" data-n="${res.n}">${acciones
+      .map(([valor, texto]) => `<option value="${valor}"${(fila.decision ?? "") === valor ? " selected" : ""}>${texto}</option>`)
+      .join("")}</select>`;
   }
 
   function lineaExistente(e) {
@@ -245,79 +232,223 @@ window.CargaFichajes = (() => {
     }).join("");
   }
 
-  function pintar() {
-    if (!caja) return;
-    if (!carga) {
-      caja.classList.add("hidden");
-      caja.innerHTML = "";
-      return;
-    }
-    caja.classList.remove("hidden");
-    const res = carga.resultado;
-    const nuevas = filasDeEstado("nueva").length;
-    const cuenta = (estado) => (estado === "ausentes" ? res?.ausentes.length ?? 0 : filasDeEstado(estado).length);
-    const origen =
-      carga.fuente === "portal"
-        ? "Export del portal"
-        : `<select data-campo="fuente">
-             <option value="easyges"${carga.fuente === "easyges" ? " selected" : ""}>Easyges</option>
-             <option value="parte"${carga.fuente === "parte" ? " selected" : ""}>Parte leído de imagen</option>
-           </select>`;
+  // ---- Pasos de confirmación -------------------------------------------------
 
-    caja.innerHTML = `
-      <div class="programming-import-preview-header">
-        <div><p class="eyebrow">Vista previa</p><h4>${esc(carga.archivo)}</h4></div>
-        <label>Origen ${origen}</label>
-      </div>
-      <p class="inline-note">${
-        carga.ocupado
-          ? "Revisando el archivo…"
-          : res
-            ? `${carga.filas.length} filas leídas. Todavía no se ha grabado nada.`
-            : "No se pudo revisar el archivo."
-      }</p>
-      ${
-        res
-          ? `<div class="carga-fichajes-filtros">${ESTADOS.map(
-              ([estado, texto]) =>
-                `<button type="button" class="${carga.filtro === estado ? "" : "secondary-button"}" data-filtro="${estado}">${texto} (${cuenta(estado)})</button>`
-            ).join("")}</div>
-            ${accionesEnLote()}
-            ${carga.filtro === "ausentes" ? tablaAusentes() : tablaFilas()}
-            <datalist id="carga-fichajes-personas">${catalogos.personas.map((p) => `<option value="${esc(p.etiqueta)}"></option>`).join("")}</datalist>`
-          : ""
+  const CAMPOS = {
+    instalacion: { id: "instalacion_id", texto: "centro", lista: "instalaciones", nombre: "instalacion", problemas: ["instalacion"] },
+    persona: { id: "personal_id", texto: "persona", lista: "personas", nombre: "etiqueta", problemas: ["persona", "nombre"] },
+    puesto: { id: "puesto_id", texto: "puesto", lista: "puestos", nombre: "puesto", problemas: ["puesto"] },
+  };
+
+  const resultadoDe = (fila) => carga.resultado.filas[fila.n - 1] ?? { problemas: [] };
+  const sinResolver = (fila, campo) => CAMPOS[campo].problemas.some((p) => resultadoDe(fila).problemas.includes(p));
+
+  // Cada grupo es una línea que confirmar: un mismo texto del archivo, o, si el archivo no lo trae
+  // y no se ha podido deducir, los turnos de una persona.
+  function grupos(campo, sueltas = false) {
+    const def = CAMPOS[campo];
+    const mapa = new Map();
+    carga.filas.forEach((fila) => {
+      if ([...fila.omite].some((otro) => otro !== campo)) return;
+      let clave;
+      if (campo === "persona") {
+        clave = [fila.persona, fila.email, fila.dni].map((v) => v ?? "").join("|");
+      } else if (sueltas) {
+        if (fila[def.texto] || !(fila[def.id] || fila.omite.has(campo) || sinResolver(fila, campo))) return;
+        clave = resultadoDe(fila).persona || fila.persona || "Sin nombre";
+      } else {
+        clave = fila[def.texto];
+        if (!clave) return;
       }
-      <div class="detail-actions">
-        <button type="button" class="secondary-button" data-accion="limpiar">Limpiar vista previa</button>
-        <button type="button" data-accion="grabar"${!res || carga.ocupado || (!nuevas && !carga.borrar.size) ? " disabled" : ""}>Cargar ${nuevas} registro${nuevas === 1 ? "" : "s"}</button>
-      </div>`;
-    if (carga.ocupado) {
-      caja.querySelectorAll("select, input, button[data-lote]").forEach((el) => {
+      if (!mapa.has(clave)) mapa.set(clave, []);
+      mapa.get(clave).push(fila);
+    });
+    return [...mapa.entries()]
+      .sort((a, b) => a[0].localeCompare(b[0], "es"))
+      .map(([clave, filas]) => {
+        const omitido = filas.every((f) => f.omite.has(campo));
+        const pendiente = !omitido && filas.some((f) => sinResolver(f, campo));
+        const ids = new Set(filas.map((f) => (campo === "persona" ? resultadoDe(f).personal_id : resultadoDe(f)[def.id])).filter(Boolean));
+        return { clave, filas, omitido, pendiente, id: ids.size === 1 ? [...ids][0] : null, varios: ids.size > 1 };
+      });
+  }
+
+  const pendientesDelPaso = () => {
+    if (carga.paso === 2) return grupos("instalacion").filter((g) => g.pendiente).length;
+    if (carga.paso === 3) return grupos("persona").filter((g) => g.pendiente).length;
+    if (carga.paso === 4) {
+      return [...grupos("puesto"), ...grupos("puesto", true), ...grupos("instalacion", true)].filter((g) => g.pendiente).length;
+    }
+    return 0;
+  };
+
+  function selector(campo, grupo, indice, sueltas) {
+    const def = CAMPOS[campo];
+    const datos = `data-grupo="${campo}" data-indice="${indice}"${sueltas ? ' data-sueltas="1"' : ""}`;
+    const vacio = grupo.varios && !grupo.pendiente ? "Según el día (deducido)" : "— Elige —";
+    const elegido = grupo.pendiente ? null : grupo.id;
+    return `<select ${datos}><option value="">${vacio}</option><option value="skip"${grupo.omitido ? " selected" : ""}>No cargar</option>${catalogos[def.lista]
+      .map((item) => `<option value="${item.id}"${!grupo.omitido && item.id === elegido ? " selected" : ""}>${esc(item[def.nombre])}</option>`)
+      .join("")}</select>`;
+  }
+
+  function tablaGrupos(campo, titulo, sueltas = false) {
+    const lista = grupos(campo, sueltas);
+    if (!lista.length) return "";
+    const cuerpo = lista
+      .map(
+        (g, i) => `<tr class="${g.pendiente ? "is-pending" : ""}">
+          <td>${esc(g.clave)}</td><td class="num">${g.filas.length}</td><td>${selector(campo, g, i, sueltas)}</td></tr>`
+      )
+      .join("");
+    return `<div class="table-wrapper programming-carga-table"><table>
+      <thead><tr><th>${titulo}</th><th>Turnos</th><th>${campo === "puesto" ? "Puesto" : "Instalación"}</th></tr></thead>
+      <tbody>${cuerpo}</tbody></table></div>`;
+  }
+
+  function pasoInstalaciones() {
+    const tabla = tablaGrupos("instalacion", "Centro en el archivo");
+    return `<p class="inline-note">Confirma a qué instalación corresponde cada centro del archivo. Lo que elijas se recuerda para las siguientes cargas.</p>
+      ${tabla || '<p class="empty-state">El archivo no trae centros: la instalación se deduce por persona y día.</p>'}`;
+  }
+
+  function pasoPersonal() {
+    const cuerpo = grupos("persona")
+      .map((g, i) => {
+        const [nombre, email, dni] = g.clave.split("|");
+        const actual = catalogos.personas.find((p) => p.id === g.id);
+        const duda = !g.omitido && g.filas.find((f) => resultadoDe(f).problemas.includes("nombre"));
+        return `<tr class="${g.pendiente ? "is-pending" : ""}">
+          <td>${esc(nombre || "Sin nombre")}<small>${esc(dni || email)}</small></td>
+          <td class="num">${g.filas.length}</td>
+          <td><input type="text" list="carga-fichajes-personas" data-grupo="persona" data-indice="${i}" placeholder="Buscar persona…" value="${esc(actual?.etiqueta)}"${g.omitido ? " disabled" : ""} />${
+            duda
+              ? `<small><strong>El DNI es de otra persona.</strong></small><button type="button" class="secondary-button" data-accion="confirmar" data-indice="${i}">Es ${esc(resultadoDe(duda).persona)}</button>`
+              : ""
+          }</td>
+          <td><label class="programming-carga-skip"><input type="checkbox" data-omitir="${i}"${g.omitido ? " checked" : ""} /> No cargar</label></td></tr>`;
+      })
+      .join("");
+    return `<p class="inline-note">Confirma quién es cada persona del archivo.</p>
+      <div class="table-wrapper programming-carga-table"><table>
+        <thead><tr><th>En el archivo</th><th>Turnos</th><th>Personal</th><th></th></tr></thead><tbody>${cuerpo}</tbody></table></div>
+      <datalist id="carga-fichajes-personas">${catalogos.personas.map((p) => `<option value="${esc(p.etiqueta)}"></option>`).join("")}</datalist>`;
+  }
+
+  function pasoPuestos() {
+    const porNombre = tablaGrupos("puesto", "Puesto en el archivo");
+    const puestos = tablaGrupos("puesto", "Turnos sin puesto en el archivo", true);
+    const instalaciones = tablaGrupos("instalacion", "Turnos sin instalación en el archivo", true);
+    return `<p class="inline-note">Confirma el puesto. Lo que el archivo no trae se deduce de la programación; aquí sólo se pide lo que no se ha podido deducir.</p>
+      ${porNombre + puestos + instalaciones || '<p class="empty-state">No hay nada que confirmar: los puestos se han deducido.</p>'}`;
+  }
+
+  function pasoRevisar() {
+    const res = carga.resultado;
+    const cuenta = (estado) => (estado === "ausentes" ? res.ausentes.length : filasDeEstado(estado).length);
+    return `<p class="inline-note">${carga.filas.length} filas leídas. Todavía no se ha grabado nada.</p>
+      <div class="carga-fichajes-filtros">${ESTADOS.map(
+        ([estado, texto]) =>
+          `<button type="button" class="${carga.filtro === estado ? "" : "secondary-button"}" data-filtro="${estado}">${texto} (${cuenta(estado)})</button>`
+      ).join("")}</div>
+      ${accionesEnLote()}
+      ${carga.filtro === "ausentes" ? tablaAusentes() : tablaFilas()}`;
+  }
+
+  // ---- Ventana ---------------------------------------------------------------
+
+  const $ = (selector) => dialog.querySelector(selector);
+
+  function aviso(message = "", tone = "default") {
+    const el = $("#cf-status");
+    el.textContent = message;
+    el.dataset.tone = tone;
+  }
+
+  function pasoArchivo() {
+    return `<div class="facturacion-dropzone programming-carga-dropzone${archivo ? " has-file" : ""}" tabindex="0" role="button" aria-label="Adjuntar el archivo de fichajes">
+        <strong>CSV de fichajes</strong>
+        <span class="facturacion-dropzone-file">${archivo ? esc(archivo.name) : "Arrastra aquí el archivo o haz clic"}</span>
+        <input type="file" id="cf-file" class="hidden" accept=".csv,text/csv" />
+      </div>
+      <div class="form-grid compact-form-grid programming-carga-period">
+        <label>Origen
+          <select id="cf-fuente">
+            <option value="easyges"${fuente === "easyges" ? " selected" : ""}>Easyges</option>
+            <option value="parte"${fuente === "parte" ? " selected" : ""}>Parte leído de imagen</option>
+          </select>
+        </label>
+      </div>
+      <p class="inline-note">El export del portal se reconoce solo. Un CSV con el id de cada registro actualiza esos registros en su propia vista previa.</p>`;
+  }
+
+  function pintar() {
+    if (!dialog) return;
+    const paso = carga?.paso ?? 1;
+    const body = $("#cf-body");
+    const scroll = body.dataset.paso === String(paso) ? body.scrollTop : 0;
+    body.dataset.paso = paso;
+    $("#cf-steps").innerHTML = PASOS.map(
+      (texto, i) => `<li class="${i + 1 === paso ? "is-current" : i + 1 < paso ? "is-done" : ""}"><span>${i + 1}</span> ${texto}</li>`
+    ).join("");
+    const ocupado = ocupadoLectura || Boolean(carga?.ocupado);
+
+    if (paso === 1) body.innerHTML = pasoArchivo();
+    else if (!carga.resultado) body.innerHTML = `<p class="empty-state">${ocupado ? "Revisando el archivo…" : "No se pudo revisar el archivo."}</p>`;
+    else body.innerHTML = [pasoInstalaciones, pasoPersonal, pasoPuestos, pasoRevisar][paso - 2]();
+    body.scrollTop = scroll;
+
+    const nuevas = carga?.resultado ? filasDeEstado("nueva").length : 0;
+    $("#cf-back").classList.toggle("hidden", paso === 1);
+    $("#cf-back").disabled = ocupado;
+    $("#cf-next").classList.toggle("hidden", paso === 5);
+    $("#cf-next").disabled = ocupado || (paso > 1 && (!carga.resultado || pendientesDelPaso() > 0));
+    $("#cf-load").classList.toggle("hidden", paso !== 5);
+    $("#cf-load").disabled = ocupado || !carga?.resultado || (!nuevas && !carga.borrar.size);
+    // El decorador de iconos toma el texto de aria-label: hay que cambiar los dos.
+    const rotulo = `Cargar ${nuevas} registro${nuevas === 1 ? "" : "s"}`;
+    $("#cf-load").setAttribute("aria-label", rotulo);
+    $("#cf-load").textContent = rotulo;
+    if (ocupado) {
+      body.querySelectorAll("select, input, button").forEach((el) => {
         el.disabled = true;
       });
+    }
+    if (carga?.resultado && paso > 1 && paso < 5) {
+      const pendientes = pendientesDelPaso();
+      aviso(ocupado ? "Revisando…" : pendientes ? `Quedan ${pendientes} por confirmar.` : "Todo confirmado.");
+    } else if (!ocupado) {
+      aviso("");
+    } else {
+      aviso("Revisando…");
     }
   }
 
   // ---- Decisiones ------------------------------------------------------------
 
-  // Elegir persona, instalación o puesto vale para todas las filas que traían el mismo texto.
-  function elegir(n, campo, valor) {
-    const origen = carga.filas[n - 1];
-    const iguales =
-      campo === "personal_id"
-        ? (f) => f.persona === origen.persona && f.email === origen.email && f.dni === origen.dni
-        : campo === "instalacion_id"
-          ? (f) => Boolean(origen.centro) && f.centro === origen.centro
-          : (f) => Boolean(origen.puesto) && f.puesto === origen.puesto;
-    carga.filas.forEach((fila) => {
-      if (fila === origen || iguales(fila)) fila[campo] = valor;
+  function elegir(campo, grupo, valor) {
+    const def = CAMPOS[campo];
+    // Si unos turnos del grupo ya se deducen solos y otros no, sólo se rellenan los que faltan.
+    const faltan = grupo.filas.filter((f) => sinResolver(f, campo));
+    const destino = grupo.varios && faltan.length && valor && valor !== "skip" ? faltan : grupo.filas;
+    destino.forEach((fila) => {
+      if (valor === "skip") {
+        fila.omite.add(campo);
+        return;
+      }
+      fila.omite.delete(campo);
+      if (valor) fila[def.id] = Number(valor);
+      else delete fila[def.id];
     });
+    void revisar();
   }
+
+  const grupoDe = (el) => grupos(el.dataset.grupo, Boolean(el.dataset.sueltas))[Number(el.dataset.indice)];
 
   async function grabar() {
     const res = carga.resultado;
     const nuevas = filasDeEstado("nueva");
-    const sustituye = nuevas.filter((fila) => carga.filas[fila.n - 1].accion === "sustituir").length;
+    const sustituye = nuevas.filter((fila) => carga.filas[fila.n - 1].decision === "sustituir").length;
     const sinDecidir = filasDeEstado("pendiente").length;
     const avisos = [
       `Se van a cargar ${nuevas.length} registros.`,
@@ -336,9 +467,8 @@ window.CargaFichajes = (() => {
     pintar();
     try {
       const hecho = await llamar(false);
-      limpiar();
-      controlImportPanel?.classList.add("hidden");
-      controlImportForm?.reset();
+      carga = null;
+      dialog.close();
       await fetchControlFilterOptions();
       await fetchControlRecords();
       setStatus(
@@ -348,14 +478,65 @@ window.CargaFichajes = (() => {
     } catch (error) {
       actual.ocupado = false;
       pintar();
-      setStatus(`No se ha cargado nada: ${error.message}`, "error");
+      aviso(`No se ha cargado nada: ${error.message}`, "error");
     }
   }
 
-  caja?.addEventListener("click", (event) => {
+  async function leer() {
+    if (!archivo) {
+      aviso("Arrastra o selecciona un archivo CSV.", "error");
+      return;
+    }
+    ocupadoLectura = true;
+    pintar();
+    try {
+      if (!(await ensurePrivateSession({ silent: true }))) throw new Error("Necesitas iniciar sesión para cargar datos.");
+      const leido = await prepareControlImportFromCsv(archivo);
+      if (!leido) {
+        ocupadoLectura = false;
+        dialog.close();
+        return;
+      }
+      if (!leido.filas.length) throw new Error("No se han encontrado registros validos en el CSV.");
+      await cargarCatalogos();
+      carga = {
+        fuente: leido.fuente === "portal" ? "portal" : fuente,
+        filas: leido.filas.map((fila, indice) => ({ ...fila, n: indice + 1, omite: new Set() })),
+        resultado: null,
+        borrar: new Set(),
+        paso: 2,
+        filtro: "pendiente",
+        limite: PASO,
+        ocupado: false,
+        vuelta: 0,
+      };
+      ocupadoLectura = false;
+      await revisar();
+    } catch (error) {
+      ocupadoLectura = false;
+      pintar();
+      aviso(error.message, "error");
+    }
+  }
+
+  function irA(paso) {
+    carga.paso = paso;
+    if (paso === 5) {
+      carga.filtro = filasDeEstado("pendiente").length ? "pendiente" : "nueva";
+      carga.limite = PASO;
+    }
+    pintar();
+  }
+
+  function alPulsar(event) {
+    const zona = event.target.closest(".programming-carga-dropzone");
+    if (zona) {
+      if (event.target.id !== "cf-file") $("#cf-file").click();
+      return;
+    }
     const boton = event.target.closest("button");
-    if (!boton || !carga) return;
-    const { filtro, accion, lote, problema, n } = boton.dataset;
+    if (!boton || !carga?.resultado) return;
+    const { filtro, accion, lote, problema, indice } = boton.dataset;
     if (filtro) {
       carga.filtro = filtro;
       carga.limite = PASO;
@@ -364,15 +545,12 @@ window.CargaFichajes = (() => {
       filasDeEstado("pendiente")
         .filter((fila) => fila.problemas.includes(problema))
         .forEach((fila) => {
-          carga.filas[fila.n - 1].accion = lote;
+          carga.filas[fila.n - 1].decision = lote;
         });
       void revisar();
     } else if (accion === "confirmar") {
-      const origen = carga.filas[n - 1];
-      carga.filas.forEach((fila) => {
-        if (fila.persona === origen.persona && fila.dni === origen.dni && fila.email === origen.email) {
-          fila.confirma_nombre = true;
-        }
+      grupos("persona")[Number(indice)].filas.forEach((fila) => {
+        fila.confirma_nombre = true;
       });
       void revisar();
     } else if (accion === "mas") {
@@ -381,78 +559,115 @@ window.CargaFichajes = (() => {
     } else if (accion === "marcar" || accion === "desmarcar") {
       carga.borrar = new Set(accion === "marcar" ? carga.resultado.ausentes.map((a) => a.id) : []);
       pintar();
-    } else if (accion === "limpiar") {
-      limpiar();
-      setStatus("Importacion cancelada.", "default");
-    } else if (accion === "grabar") {
-      void grabar();
     }
-  });
+  }
 
-  caja?.addEventListener("change", (event) => {
+  function alCambiar(event) {
     const el = event.target;
-    if (!carga) return;
-    if (el.dataset.borrar) {
+    if (el.id === "cf-file") {
+      elegirArchivo(el.files?.[0]);
+    } else if (el.id === "cf-fuente") {
+      fuente = el.value;
+    } else if (!carga) {
+      return;
+    } else if (el.dataset.borrar) {
       const id = Number(el.dataset.borrar);
       if (el.checked) carga.borrar.add(id);
       else carga.borrar.delete(id);
       pintar();
-      return;
-    }
-    const { campo } = el.dataset;
-    const n = Number(el.dataset.n);
-    if (campo === "fuente") {
-      carga.fuente = el.value;
-    } else if (campo === "persona") {
+    } else if (el.dataset.omitir !== undefined) {
+      elegir("persona", grupos("persona")[Number(el.dataset.omitir)], el.checked ? "skip" : "");
+    } else if (el.dataset.grupo === "persona") {
       const persona = catalogos.personas.find((p) => p.etiqueta === el.value);
-      if (!persona) return;
-      elegir(n, "personal_id", persona.id);
-    } else if (campo === "instalacion_id" || campo === "puesto_id") {
-      if (!el.value) return;
-      elegir(n, campo, Number(el.value));
-    } else if (campo === "accion") {
-      carga.filas[n - 1].accion = el.value || null;
-    } else {
-      return;
+      if (persona || !el.value) elegir("persona", grupoDe(el), persona?.id ?? "");
+    } else if (el.dataset.grupo) {
+      elegir(el.dataset.grupo, grupoDe(el), el.value);
+    } else if (el.dataset.campo === "decision") {
+      carga.filas[Number(el.dataset.n) - 1].decision = el.value || null;
+      void revisar();
     }
-    void revisar();
-  });
+  }
 
   // ---- Entrada ---------------------------------------------------------------
 
-  async function abrir(archivo, filas, fuente) {
-    if (!filas.length) {
-      setStatus("No se han encontrado registros validos en el CSV.", "error");
-      return;
-    }
-    try {
-      await cargarCatalogos();
-    } catch (error) {
-      setStatus(`No se pudieron leer los catálogos: ${error.message}`, "error");
-      return;
-    }
-    carga = {
-      archivo,
-      fuente,
-      filas: filas.map((fila, indice) => ({ ...fila, n: indice + 1 })),
-      resultado: null,
-      borrar: new Set(),
-      filtro: "pendiente",
-      limite: PASO,
-      ocupado: false,
-      vuelta: 0,
-    };
-    await revisar();
-    if (carga?.resultado && !filasDeEstado("pendiente").length) {
-      carga.filtro = "nueva";
-      pintar();
-    }
-  }
-
-  function limpiar() {
-    carga = null;
+  function elegirArchivo(file) {
+    if (!file) return;
+    archivo = file;
     pintar();
   }
 
-  return { esPortal, leerPortal, abrir, limpiar };
+  function cerrar() {
+    if (carga?.ocupado || ocupadoLectura) return;
+    if (carga && !window.confirm("Hay una carga en curso. ¿Descartarla?")) return;
+    carga = null;
+    dialog.close();
+  }
+
+  function construir() {
+    if (dialog) return;
+    dialog = document.createElement("dialog");
+    dialog.id = "carga-fichajes-dialog";
+    dialog.className = "facturacion-dialog programming-carga-dialog carga-fichajes-dialog";
+    dialog.innerHTML = `
+      <div class="facturacion-dialog-header">
+        <h3>Cargar datos de fichajes</h3>
+        <button type="button" data-cerrar aria-label="Cerrar">×</button>
+      </div>
+      <ol class="programming-carga-steps" id="cf-steps"></ol>
+      <div id="cf-body" class="programming-carga-body"></div>
+      <p id="cf-status" class="panel-status-message" role="status" aria-live="polite"></p>
+      <div class="detail-actions programming-carga-footer">
+        <button type="button" class="secondary-button" data-cerrar data-icon="close" data-icon-mode="icon-text">Cancelar</button>
+        <span class="programming-carga-spacer"></span>
+        <button type="button" class="secondary-button" id="cf-back" data-icon="previous" data-icon-mode="icon-text">Atrás</button>
+        <button type="button" id="cf-next" data-icon="next" data-icon-mode="icon-text">Continuar</button>
+        <button type="button" id="cf-load" class="hidden">Cargar</button>
+      </div>`;
+    document.body.appendChild(dialog);
+    dialog.querySelectorAll("[data-cerrar]").forEach((b) => b.addEventListener("click", cerrar));
+    dialog.addEventListener("cancel", (event) => {
+      event.preventDefault();
+      cerrar();
+    });
+    $("#cf-back").addEventListener("click", () => {
+      if (carga.paso > 2) irA(carga.paso - 1);
+      else if (window.confirm("Se descartan las confirmaciones de este archivo. ¿Volver?")) {
+        carga = null;
+        pintar();
+      }
+    });
+    $("#cf-next").addEventListener("click", () => {
+      if (!carga) void leer();
+      else irA(carga.paso + 1);
+    });
+    $("#cf-load").addEventListener("click", () => void grabar());
+    const body = $("#cf-body");
+    body.addEventListener("click", alPulsar);
+    body.addEventListener("change", alCambiar);
+    body.addEventListener("keydown", (event) => {
+      if (event.target.closest(".programming-carga-dropzone") && (event.key === "Enter" || event.key === " ")) {
+        event.preventDefault();
+        $("#cf-file").click();
+      }
+    });
+    ["dragenter", "dragover", "dragleave", "drop"].forEach((nombre) =>
+      dialog.addEventListener(nombre, (event) => {
+        event.preventDefault();
+        const zona = event.target.closest?.(".programming-carga-dropzone");
+        zona?.classList.toggle("is-dragover", nombre === "dragenter" || nombre === "dragover");
+        if (nombre === "drop" && zona) elegirArchivo(event.dataTransfer?.files?.[0]);
+      })
+    );
+  }
+
+  function nueva() {
+    construir();
+    archivo = null;
+    carga = null;
+    ocupadoLectura = false;
+    pintar();
+    if (!dialog.open) dialog.showModal();
+  }
+
+  return { esPortal, leerPortal, nueva };
 })();
