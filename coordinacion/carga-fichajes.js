@@ -1,4 +1,4 @@
-// Carga única de fichajes (Control personal → «Cargar datos»). El navegador sólo lee el archivo;
+// Carga única de fichajes (Control fichajes → «Cargar datos»). El navegador sólo lee el archivo;
 // quién, dónde, repetidos y choques los decide coordinacion.fichajes_cargar(), primero en
 // simulación y, al confirmar, grabando. Usa las utilidades de app.js.
 window.CargaFichajes = (() => {

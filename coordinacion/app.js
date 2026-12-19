@@ -61,7 +61,7 @@ const PRIVATE_TAB_TARGETS = new Set([
 ]);
 let ACCESS_ASSIGNABLE_TABS = [
   { key: "programming", label: "Programación" },
-  { key: "control", label: "Control personal" },
+  { key: "control", label: "Control fichajes" },
   { key: "events", label: "Eventos" },
   { key: "concilia", label: "Concilia" },
   { key: "search", label: "Candidaturas" },
@@ -4235,7 +4235,7 @@ function closeControlTotalsPanel() {
   controlTotalsPanel?.classList.add("hidden");
 }
 
-// --- Control personal: vista por persona ---
+// --- Control fichajes: vista por persona ---
 
 function getControlPersonGroupKey(row) {
   const dni = normalizeControlDni(row?.dni);
@@ -5780,10 +5780,10 @@ function exportSelectedCandidatesToPdf() {
 function exportControlRecordsToCsv() {
   void (async () => {
     try {
-      setStatus("Preparando CSV de control personal...");
+      setStatus("Preparando CSV de control de fichajes...");
       const rows = await fetchAllFilteredControlRecordsForBulk();
       if (!rows.length) {
-        setStatus("No hay registros filtrados de control personal para exportar.", "error");
+        setStatus("No hay registros filtrados de control de fichajes para exportar.", "error");
         return;
       }
 
@@ -5825,9 +5825,9 @@ function exportControlRecordsToCsv() {
   });
   const dateSuffix = new Date().toISOString().slice(0, 10);
   triggerDownload(blob, `control-personal-${dateSuffix}.csv`);
-  setStatus("CSV de control personal exportado correctamente.", "success");
+  setStatus("CSV de control de fichajes exportado correctamente.", "success");
     } catch (error) {
-      setStatus(`No se pudo exportar el CSV de control personal: ${error.message}`, "error");
+      setStatus(`No se pudo exportar el CSV de control de fichajes: ${error.message}`, "error");
     }
   })();
 }
@@ -5947,10 +5947,10 @@ function buildControlPersonPdf(JsPdf, sections) {
 function exportControlRecordsToPdf() {
   void (async () => {
     try {
-      setStatus("Preparando PDF de control personal...");
+      setStatus("Preparando PDF de control de fichajes...");
       renderControlTotalsPanel(await fetchAllFilteredControlRecordsForBulk());
       if (!controlTotalsSections.length) {
-        setStatus("No hay registros filtrados de control personal para exportar.", "error");
+        setStatus("No hay registros filtrados de control de fichajes para exportar.", "error");
         return;
       }
 
@@ -5961,10 +5961,10 @@ function exportControlRecordsToPdf() {
           ? sanitizeFileName(controlTotalsSections[0].person)
           : new Date().toISOString().slice(0, 10);
       doc.save(`control-personal-${name}.pdf`);
-      setStatus("PDF de control personal generado correctamente.", "success");
+      setStatus("PDF de control de fichajes generado correctamente.", "success");
     } catch (error) {
       setStatus(
-        `No se pudo generar el PDF de control personal: ${error?.message ?? "error desconocido"}`,
+        `No se pudo generar el PDF de control de fichajes: ${error?.message ?? "error desconocido"}`,
         "error"
       );
     }
@@ -8207,7 +8207,7 @@ async function applyProgrammingBulkAssignment() {
 }
 
 // Muestra la ✕ (filter-reset-button) de un formulario de filtros solo cuando su
-// control asociado tiene valor. Se usa en Programación y Control personal.
+// control asociado tiene valor. Se usa en Programación y Control fichajes.
 function syncFilterResetButtons(form) {
   if (!form) {
     return;
@@ -10231,7 +10231,7 @@ function getControlBulkNewValues(field) {
   return sortTextValues(Array.from(new Set(values)));
 }
 
-// Catálogo de centros de Control personal: cada nombre conocido (el oficial de
+// Catálogo de centros de Control fichajes: cada nombre conocido (el oficial de
 // instalaciones y los alias antiguos de control_centro_alias) apunta a su
 // instalación. Lo sirve un RPC SECURITY DEFINER porque el RLS de instalaciones
 // limita a un coordinador a las suyas. Así el importador, la edición y la
@@ -10664,7 +10664,7 @@ function populateSelectOptions(selectElement, values, selectedValue) {
     .join("");
 }
 
-// Catálogos completos para el panel de edición de Control personal: personal y
+// Catálogos completos para el panel de edición de Control fichajes: personal y
 // puestos no se limitan a los valores que ya hay en esa tabla.
 let controlDetailCatalogs = null;
 let controlDetailPersonalByName = new Map();
@@ -10772,7 +10772,7 @@ async function openControlDetail(recordId) {
 
   const row = findControlRecordById(recordId);
   if (!row) {
-    setStatus("No se encontró el registro de control personal.", "error");
+    setStatus("No se encontró el registro de control de fichajes.", "error");
     return;
   }
 
@@ -10809,7 +10809,7 @@ async function openControlDetail(recordId) {
   setPersonalPickerOptions("control-detail", personalNames.map((name) => ({ value: name, label: name })));
   setPersonalPickerSelection("control-detail", personal, personal);
   controlDetailDniInput.value = row.dni || "";
-  // Los centros no se limitan a los que ya hay en Control personal: se ofrecen
+  // Los centros no se limitan a los que ya hay en Control fichajes: se ofrecen
   // todas las instalaciones activas del catálogo (al guardar se resuelven a su id).
   let catalogNames = [];
   try {
@@ -10860,7 +10860,7 @@ async function saveControlDetail(event) {
   const recordId = controlDetailIdInput.value;
   const row = findControlRecordById(recordId);
   if (!row) {
-    setStatus("No se encontró el registro de control personal.", "error");
+    setStatus("No se encontró el registro de control de fichajes.", "error");
     return;
   }
 
@@ -10930,7 +10930,7 @@ async function deleteControlRecord(recordId) {
 
   const row = findControlRecordById(recordId);
   if (!row) {
-    setStatus("No se encontró el registro de control personal.", "error");
+    setStatus("No se encontró el registro de control de fichajes.", "error");
     return;
   }
 
@@ -11404,7 +11404,7 @@ async function fetchControlFilterOptions() {
       if (requestId !== controlFilterOptionsRequestId) {
         return controlFilterSourceRecords;
       }
-      setStatus(`No se pudieron cargar los filtros de control personal: ${error.message}`, "error");
+      setStatus(`No se pudieron cargar los filtros de control de fichajes: ${error.message}`, "error");
       controlFilterSourceRecords = [];
       renderControlFilterOptions([]);
       return [];
@@ -16077,7 +16077,7 @@ function syncRecordsCompareControlButton() {
   );
   recordsCompareControlButton.disabled = !ready;
   recordsCompareControlButton.title = ready
-    ? "Comparar Registros y Control personal por días"
+    ? "Comparar Registros y Control fichajes por días"
     : "Selecciona una persona y un intervalo completo";
 }
 
@@ -17308,7 +17308,7 @@ function buildRecordsControlComparison(records, controls, dateFrom, dateTo) {
     const exact = recordIntervals === controlIntervals && recordJoined.length === controlJoined.length;
     const sameTotal = recordMinutes === controlMinutes;
     const empty = !dayRecords.length && !dayControls.length;
-    // Turnos de Control personal sin su equivalente exacto en Registros: son los
+    // Turnos de Control fichajes sin su equivalente exacto en Registros: son los
     // que se pueden pasar a Registros (hace falta horario completo para las horas).
     // Un turno de Control que coincide con la union de un horario compartido
     // tampoco esta pendiente: ya esta en Registros, repartido en varias filas.
@@ -17369,7 +17369,7 @@ function getRecordsCompareDefaults(rows) {
   return top;
 }
 
-// Ids (de Control personal) de los turnos marcados con tick para pasar.
+// Ids (de Control fichajes) de los turnos marcados con tick para pasar.
 const recordsCompareSelected = new Set();
 
 // Turnos que entran en un traspaso: "all", "selected" (los marcados) o un día.
@@ -17430,9 +17430,9 @@ function renderRecordsCompareTransferForm() {
   }).join("");
   return `
     <form class="records-compare-transfer" data-compare-transfer-form>
-      <strong>Pasar <span data-compare-form-count>${shifts} turno${shifts === 1 ? "" : "s"}</span> de Control personal a Registros
+      <strong>Pasar <span data-compare-form-count>${shifts} turno${shifts === 1 ? "" : "s"}</span> de Control fichajes a Registros
         (${recordsComparePerson?.name ? escapeHtml(recordsComparePerson.name) : "persona"})</strong>
-      <p>Horario y fecha vienen de Control personal; completa lo que falta. Se propone la combinación
+      <p>Horario y fecha vienen de Control fichajes; completa lo que falta. Se propone la combinación
         más usada por esta persona en el periodo.</p>
       <div class="records-compare-transfer-fields">${selects}</div>
       <div class="records-compare-transfer-actions">
@@ -17515,7 +17515,7 @@ async function submitRecordsCompareTransfer(form) {
         descanso: false,
         sustitucion: false,
         anio: Number(date.slice(0, 4)),
-        observacion: row.observacion || "Pasado desde Control personal",
+        observacion: row.observacion || "Pasado desde Control fichajes",
       });
     }
     if (!filas.length) {
@@ -17535,7 +17535,7 @@ async function submitRecordsCompareTransfer(form) {
       const { error } = await supabase.from("registros").insert(filas.slice(i, i + 500));
       if (error) throw error;
     }
-    setStatus(`Registros creados desde Control personal: ${filas.length}${aviso}.`, "success");
+    setStatus(`Registros creados desde Control fichajes: ${filas.length}${aviso}.`, "success");
     window.CoordinacionRegistros?.refresh?.();
     await openRecordsCompareControl();
   } catch (error) {
@@ -17685,7 +17685,7 @@ function renderRecordsCompareDays() {
             ${renderComparisonRows(day.dayRecords, "records", [], day.mergedIds, day.paidApartIds)}
           </div>
           <div>
-            <h4>Control personal <span>${formatComparisonDuration(day.controlMinutes)}</span></h4>
+            <h4>Control fichajes <span>${formatComparisonDuration(day.controlMinutes)}</span></h4>
             ${renderComparisonRows(day.dayControls, "control", day.pendingControl)}
           </div>
         </div>
@@ -17781,7 +17781,7 @@ async function openRecordsCompareControl() {
     if (recordsCompareControlContent) {
       recordsCompareControlContent.innerHTML = `<p class="empty-state">${escapeHtml(error.message)}</p>`;
     }
-    setStatus(`No se pudo cotejar con Control personal: ${error.message}`, "error");
+    setStatus(`No se pudo cotejar con Control fichajes: ${error.message}`, "error");
   }
 }
 
@@ -19460,7 +19460,7 @@ async function exportRecordsPersonReportPdf() {
   }
 }
 
-// --- PNG del informe individual (mismo patron de canvas que el informe de Control personal) ---
+// --- PNG del informe individual (mismo patron de canvas que el informe de Control fichajes) ---
 function layoutCanvasTableRows(context, columns, rows, { lineHeight, cellPadding, minRowHeight }) {
   return rows.map((row) => {
     const cellLines = columns.map((column) =>
@@ -20320,7 +20320,7 @@ function enableRecordsBulkSelection({ quiet = false } = {}) {
 // Uno abierto a la vez por tarjeta.
 // data-auto-select="#boton": la pestaña solo aplica/borra sobre filas
 // marcadas, asi que al abrir se activan los ticks pulsando ese boton y al
-// cerrar se quitan; el boton se oculta. Control personal no lo lleva: alli
+// cerrar se quitan; el boton se oculta. Control fichajes no lo lleva: alli
 // Aplicar actua sobre todo lo filtrado y Seleccionar es opcional.
 // Estado real de la seleccion de cada pestaña con data-auto-select (la
 // etiqueta del boton no siempre cambia, asi que no sirve para saberlo).
@@ -23149,7 +23149,7 @@ async function confirmRecordsBulkSubstitution() {
 
 // --- Combo de personal con autocompletado (resuelve a id) ---
 // Reutilizable: un input de texto para buscar + un input oculto con el id seleccionado
-// + una lista de sugerencias. Mismo look que el buscador de Control personal.
+// + una lista de sugerencias. Mismo look que el buscador de Control fichajes.
 const personalPickers = new Map();
 
 function setupPersonalPicker(key, { inputId, hiddenId, suggestionsId, onChange } = {}) {
@@ -37468,7 +37468,7 @@ async function init() {
   privateTabControlButton.addEventListener("click", () => {
     switchPrivateTab("control");
     void refreshPrivateTabData("control").catch((error) => {
-      setStatus(error?.message || "No se pudo cargar el control personal.", "error");
+      setStatus(error?.message || "No se pudo cargar el control de fichajes.", "error");
     });
   });
   privateTabEventsButton?.addEventListener("click", () => {
