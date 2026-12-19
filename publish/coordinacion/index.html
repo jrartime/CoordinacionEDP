@@ -32,7 +32,7 @@
     <link rel="preconnect" href="https://esm.sh" />
     <link rel="preconnect" href="https://qjqhnjgznrtsgfowkzvw.supabase.co" />
     <link rel="stylesheet" href="./concilia-integrated.css?v=20261218-3" />
-    <link rel="stylesheet" href="./styles.css?v=20261218-9" />
+    <link rel="stylesheet" href="./styles.css?v=20261219-2" />
   </head>
   <body>
     <script>
@@ -4425,7 +4425,15 @@
                         <strong id="control-people-count">0</strong>
                       </article>
                       <article class="summary-chip">
-                        <span class="summary-label">Registros encontrados</span>
+                        <span class="summary-label">Jornadas hechas</span>
+                        <strong id="control-worked-count">0</strong>
+                      </article>
+                      <article class="summary-chip">
+                        <span class="summary-label">Jornadas previstas</span>
+                        <strong id="control-planned-count">0</strong>
+                      </article>
+                      <article class="summary-chip">
+                        <span class="summary-label">Jornadas total</span>
                         <strong id="control-total-count">0</strong>
                       </article>
                       <article class="summary-chip">
@@ -4433,7 +4441,15 @@
                         <strong id="control-page-count">0</strong>
                       </article>
                       <article class="summary-chip">
-                        <span class="summary-label">Total horas filtradas</span>
+                        <span class="summary-label">Horas hechas</span>
+                        <strong id="control-worked-hours">00:00</strong>
+                      </article>
+                      <article class="summary-chip">
+                        <span class="summary-label">Horas previstas</span>
+                        <strong id="control-planned-hours">00:00</strong>
+                      </article>
+                      <article class="summary-chip">
+                        <span class="summary-label">Horas total</span>
                         <strong id="control-total-hours">00:00</strong>
                       </article>
                     </div>
@@ -4573,6 +4589,26 @@
                         class="filter-reset-button"
                         data-reset-filter="puesto"
                         aria-label="Restablecer puesto"
+                        title="Restablecer"
+                      >
+                        x
+                      </button>
+                    </div>
+                  </label>
+
+                  <label class="filter-field">
+                    Ver
+                    <div class="filter-control-row">
+                      <select id="control-estado" name="estado">
+                        <option value="">Todos</option>
+                        <option value="fichaje">Realizados</option>
+                        <option value="prevision">Previsiones</option>
+                      </select>
+                      <button
+                        type="button"
+                        class="filter-reset-button"
+                        data-reset-filter="estado"
+                        aria-label="Restablecer vista"
                         title="Restablecer"
                       >
                         x
@@ -10309,7 +10345,7 @@
     <script src="./delitos-sexuales.js?v=20261118-7" defer></script>
     <script src="./word-a-pdf.js?v=20261117-1" defer></script>
     <script src="./rd723-anexo.js?v=20261118-3" defer></script>
-    <script src="./app.js?v=20261218-9" defer></script>
+    <script src="./app.js?v=20261219-2" defer></script>
     <script src="./carga-fichajes.js?v=20261218-9" defer></script>
     <script src="./programacion-carga.js?v=20261114-1" defer></script>
     <script src="./pasar-registros.js?v=20261125-9" defer></script>
