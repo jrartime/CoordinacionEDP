@@ -1471,9 +1471,6 @@ const controlImportCsvButton = document.querySelector("#control-import-csv-butto
 const controlImportPanel = document.querySelector("#control-import-panel");
 const controlImportOverlay = document.querySelector("#control-import-overlay");
 const closeControlImportButton = document.querySelector("#close-control-import-button");
-const controlImportCancelButton = document.querySelector("#control-import-cancel-button");
-const controlImportForm = document.querySelector("#control-import-form");
-const controlImportCsvInput = document.querySelector("#control-import-csv-input");
 const controlBulkField = document.querySelector("#control-bulk-field");
 const controlBulkCurrentValue = document.querySelector("#control-bulk-current-value");
 const controlBulkCurrentSelect = document.querySelector("#control-bulk-current-select");
@@ -6143,7 +6140,6 @@ function sendControlPersonReportWhatsapp(index) {
 
 
 function clearControlImportPreview() {
-  window.CargaFichajes?.limpiar();
   pendingControlImport = null;
   filteredControlImportRecords = [];
   controlImportPreviewCard?.classList.add("hidden");
@@ -6179,7 +6175,6 @@ function openControlImportPanel() {
 
 function closeControlImportPanel() {
   controlImportPanel?.classList.add("hidden");
-  controlImportForm?.reset();
   clearControlImportPreview();
 }
 
@@ -6528,24 +6523,19 @@ function getControlImportRowsAndHeaders(rows, headerAliases) {
   };
 }
 
+// Lo usa el asistente de carga (carga-fichajes.js). Devuelve las filas para la carga única, o null
+// si el CSV trae ids de registros: entonces abre la vista previa de actualización.
 async function prepareControlImportFromCsv(file) {
-  if (!file) {
-    return;
-  }
-
   const text = await file.text();
   const rows = parseCsvText(text, detectCsvDelimiter(text));
 
   if (rows.length < 1) {
-    setStatus("El CSV no contiene filas suficientes para importar registros.", "error");
-    return;
+    throw new Error("El CSV no contiene filas suficientes para importar registros.");
   }
 
   // El export del portal y los partes sin id van por la carga única (carga-fichajes.js).
   if (window.CargaFichajes.esPortal(rows)) {
-    clearControlImportPreview();
-    await window.CargaFichajes.abrir(file.name, window.CargaFichajes.leerPortal(rows), "portal");
-    return;
+    return { fuente: "portal", filas: window.CargaFichajes.leerPortal(rows) };
   }
 
   const headerAliases = {
@@ -6602,16 +6592,10 @@ async function prepareControlImportFromCsv(file) {
   const missingHeaders = effectiveRequiredHeaders.filter((header) => !normalizedHeaders.includes(header));
 
   if (missingHeaders.length) {
-    clearControlImportPreview();
-    setStatus(
-      `El CSV no tiene las columnas obligatorias: ${missingHeaders.join(", ")}.`,
-      "error"
-    );
-    return;
+    throw new Error(`El CSV no tiene las columnas obligatorias: ${missingHeaders.join(", ")}.`);
   }
 
   if (!importShape.requiresExistingId) {
-    clearControlImportPreview();
     const filas = rows
       .slice(importShape.sourceFormat === "registros" ? 1 : 0)
       .map((row) => mapImportedControlRow(row, normalizedHeaders, { allowMissingId: true }))
@@ -6627,8 +6611,7 @@ async function prepareControlImportFromCsv(file) {
         tipo_jornada: row.tipo_jornada,
         observacion: row.observacion,
       }));
-    await window.CargaFichajes.abrir(file.name, filas, "easyges");
-    return;
+    return { fuente: "easyges", filas };
   }
 
   const records = rows
@@ -6651,9 +6634,7 @@ async function prepareControlImportFromCsv(file) {
     });
 
   if (!records.length) {
-    clearControlImportPreview();
-    setStatus("No se han encontrado registros validos en el CSV.", "error");
-    return;
+    throw new Error("No se han encontrado registros validos en el CSV.");
   }
 
   const sortedDates = records
@@ -6668,11 +6649,13 @@ async function prepareControlImportFromCsv(file) {
     maxDate: sortedDates[sortedDates.length - 1] || "",
   };
 
+  openControlImportPanel();
   renderControlImportPreview(pendingControlImport);
   setStatus(
     `Vista previa lista. Registros válidos detectados: ${records.length}.`,
     "success"
   );
+  return null;
 }
 
 async function importPreparedControlRecords() {
@@ -39856,22 +39839,9 @@ async function init() {
     const whatsappButton = event.target.closest("[data-control-report-whatsapp]");
     if (whatsappButton) sendControlPersonReportWhatsapp(whatsappButton.dataset.controlReportWhatsapp);
   });
-  controlImportCsvButton?.addEventListener("click", openControlImportPanel);
+  controlImportCsvButton?.addEventListener("click", () => window.CargaFichajes.nueva());
   closeControlImportButton?.addEventListener("click", closeControlImportPanel);
-  controlImportCancelButton?.addEventListener("click", closeControlImportPanel);
   controlImportOverlay?.addEventListener("click", closeControlImportPanel);
-  controlImportForm?.addEventListener("submit", (event) => {
-    event.preventDefault();
-    const file = controlImportCsvInput?.files?.[0];
-    if (!file) {
-      setStatus("Selecciona un CSV antes de procesar la importacion.", "error");
-      return;
-    }
-
-    void prepareControlImportFromCsv(file).finally(() => {
-      controlImportCsvInput.value = "";
-    });
-  });
   controlImportPreviewFilters?.addEventListener("submit", (event) => {
     event.preventDefault();
     applyControlImportPreviewFilters();

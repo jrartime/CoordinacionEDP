@@ -9993,12 +9993,12 @@ button.personal-cert-badge:hover {
   gap: 8px;
 }
 
-#carga-fichajes td {
+.carga-fichajes-dialog td {
   vertical-align: top;
 }
 
-#carga-fichajes td small,
-#carga-fichajes td strong {
+.carga-fichajes-dialog td small,
+.carga-fichajes-dialog td strong {
   display: block;
 }
 
@@ -10014,8 +10014,13 @@ button.personal-cert-badge:hover {
   max-width: 230px;
 }
 
-#carga-fichajes table {
+.carga-fichajes-dialog table {
   min-width: 0;
+  width: 100%;
+}
+
+.carga-fichajes-dialog td input[type="text"],
+.carga-fichajes-dialog td > select {
   width: 100%;
 }
 
