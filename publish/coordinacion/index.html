@@ -32,7 +32,7 @@
     <link rel="preconnect" href="https://esm.sh" />
     <link rel="preconnect" href="https://qjqhnjgznrtsgfowkzvw.supabase.co" />
     <link rel="stylesheet" href="./concilia-integrated.css?v=20261218-3" />
-    <link rel="stylesheet" href="./styles.css?v=20261219-2" />
+    <link rel="stylesheet" href="./styles.css?v=20261219-9" />
   </head>
   <body>
     <script>
@@ -4420,38 +4420,24 @@
                 <div class="control-actions-panel">
                   <div class="results-toolbar section-summary-toolbar control-results-toolbar">
                     <div class="results-summary control-results-summary">
-                      <article class="summary-chip">
-                        <span class="summary-label">Personal</span>
-                        <strong id="control-people-count">0</strong>
-                      </article>
-                      <article class="summary-chip">
-                        <span class="summary-label">Jornadas hechas</span>
-                        <strong id="control-worked-count">0</strong>
-                      </article>
-                      <article class="summary-chip">
-                        <span class="summary-label">Jornadas previstas</span>
-                        <strong id="control-planned-count">0</strong>
-                      </article>
-                      <article class="summary-chip">
-                        <span class="summary-label">Jornadas total</span>
-                        <strong id="control-total-count">0</strong>
-                      </article>
-                      <article class="summary-chip">
-                        <span class="summary-label">Registros mostrados</span>
-                        <strong id="control-page-count">0</strong>
-                      </article>
-                      <article class="summary-chip">
-                        <span class="summary-label">Horas hechas</span>
-                        <strong id="control-worked-hours">00:00</strong>
-                      </article>
-                      <article class="summary-chip">
-                        <span class="summary-label">Horas previstas</span>
-                        <strong id="control-planned-hours">00:00</strong>
-                      </article>
-                      <article class="summary-chip">
-                        <span class="summary-label">Horas total</span>
-                        <strong id="control-total-hours">00:00</strong>
-                      </article>
+                      <p class="records-period-summary control-counter">
+                        <span class="records-summary-line"><strong id="control-people-count">0</strong> personas</span>
+                        <span class="records-summary-line"><strong id="control-page-count">0</strong> registros mostrados</span>
+                      </p>
+                      <div class="records-period-summary control-counter">
+                        <div class="records-period-summary-values">
+                          <span class="records-period-summary-item control-counter-title">Jornadas</span>
+                          <span class="records-period-summary-item">Hechas <strong id="control-worked-count">0</strong></span>
+                          <span class="records-period-summary-item">Previstas <strong id="control-planned-count">0</strong></span>
+                          <span class="records-period-summary-item">Total <strong id="control-total-count">0</strong></span>
+                        </div>
+                        <div class="records-period-summary-values">
+                          <span class="records-period-summary-item control-counter-title">Horas</span>
+                          <span class="records-period-summary-item">Hechas <strong id="control-worked-hours">00:00</strong></span>
+                          <span class="records-period-summary-item">Previstas <strong id="control-planned-hours">00:00</strong></span>
+                          <span class="records-period-summary-item">Total <strong id="control-total-hours">00:00</strong></span>
+                        </div>
+                      </div>
                     </div>
 
                     <div class="control-primary-actions">
@@ -4485,7 +4471,7 @@
                         type="button"
                         class="secondary-button"
                       >
-                        Informe por personal
+                        Informe
                       </button>
                     </div>
                   </div>
@@ -9783,13 +9769,13 @@
         </section>
 
 
-        <section id="control-totals-panel" class="detail-panel hidden">
+        <section id="control-totals-panel" class="detail-panel detail-panel-floating hidden">
           <div class="detail-overlay" id="control-totals-overlay"></div>
-          <aside class="detail-drawer control-totals-drawer" aria-labelledby="control-totals-title">
+          <div class="image-preview-dialog control-totals-drawer" role="dialog" aria-modal="true" aria-labelledby="control-totals-title">
             <div class="detail-header">
               <div>
                 <p class="eyebrow">Control personal</p>
-                <h3 id="control-totals-title">Informe por personal</h3>
+                <h3 id="control-totals-title">Informe</h3>
               </div>
               <div class="detail-header-actions">
                 <button
@@ -9806,13 +9792,6 @@
                 >
                   Exportar PDF
                 </button>
-                <button
-                  id="control-totals-report-image-button"
-                  type="button"
-                  class="secondary-button"
-                >
-                  Ver PNG
-                </button>
                 <button id="close-control-totals-button" type="button" class="secondary-button">
                   Cerrar
                 </button>
@@ -9820,18 +9799,10 @@
             </div>
 
             <div class="control-totals-metrics">
-              <article class="summary-chip">
-                <span class="summary-label">Personas incluidas</span>
-                <strong id="control-totals-person-count">0</strong>
-              </article>
-              <article class="summary-chip">
-                <span class="summary-label">Registros filtrados</span>
-                <strong id="control-totals-record-count">0</strong>
-              </article>
-              <article class="summary-chip">
-                <span class="summary-label">Total horas</span>
-                <strong id="control-totals-hours">00:00</strong>
-              </article>
+              <p class="records-period-summary control-counter">
+                <span class="records-summary-line">Personas <strong id="control-totals-person-count">0</strong> · Registros <strong id="control-totals-record-count">0</strong></span>
+                <span class="records-summary-line">Total horas <strong id="control-totals-hours">00:00</strong></span>
+              </p>
             </div>
 
             <p id="control-totals-filter-summary" class="control-totals-filter-summary"></p>
@@ -9839,31 +9810,7 @@
             <div id="control-totals-report-content" class="control-person-report">
               <p class="empty-state">No hay datos filtrados.</p>
             </div>
-          </aside>
-        </section>
-
-        <section id="control-report-image-panel" class="detail-panel hidden">
-          <div id="control-report-image-backdrop" class="detail-overlay"></div>
-          <aside class="detail-drawer event-report-image-drawer">
-            <div class="detail-header">
-              <div>
-                <p class="eyebrow">Control personal</p>
-                <h3>Vista previa PNG</h3>
-              </div>
-              <button id="close-control-report-image-button" type="button" class="secondary-button">
-                Cerrar
-              </button>
-            </div>
-            <div class="event-report-image-actions">
-              <button id="copy-control-report-image-button" type="button">Copiar imagen</button>
-              <button id="download-control-report-image-button" class="secondary-button" type="button">
-                Descargar PNG
-              </button>
-            </div>
-            <div class="event-report-image-preview">
-              <img id="control-report-image-preview" alt="Vista previa del informe de control personal" />
-            </div>
-          </aside>
+          </div>
         </section>
 
         <section id="control-detail-panel" class="detail-panel hidden">
@@ -10345,7 +10292,7 @@
     <script src="./delitos-sexuales.js?v=20261118-7" defer></script>
     <script src="./word-a-pdf.js?v=20261117-1" defer></script>
     <script src="./rd723-anexo.js?v=20261118-3" defer></script>
-    <script src="./app.js?v=20261219-2" defer></script>
+    <script src="./app.js?v=20261219-8" defer></script>
     <script src="./carga-fichajes.js?v=20261218-9" defer></script>
     <script src="./programacion-carga.js?v=20261114-1" defer></script>
     <script src="./pasar-registros.js?v=20261125-9" defer></script>

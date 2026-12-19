@@ -1467,12 +1467,6 @@ const controlPeopleCount = document.querySelector("#control-people-count");
 const controlRecordsTable = document.querySelector("#control-records-table");
 const controlClearFiltersButton = document.querySelector("#control-clear-filters-button");
 const controlTotalsButton = document.querySelector("#control-totals-button");
-const controlReportImagePanel = document.querySelector("#control-report-image-panel");
-const controlReportImageBackdrop = document.querySelector("#control-report-image-backdrop");
-const closeControlReportImageButton = document.querySelector("#close-control-report-image-button");
-const copyControlReportImageButton = document.querySelector("#copy-control-report-image-button");
-const downloadControlReportImageButton = document.querySelector("#download-control-report-image-button");
-const controlReportImagePreview = document.querySelector("#control-report-image-preview");
 const controlImportCsvButton = document.querySelector("#control-import-csv-button");
 const controlImportPanel = document.querySelector("#control-import-panel");
 const controlImportOverlay = document.querySelector("#control-import-overlay");
@@ -1896,7 +1890,6 @@ const controlTotalsFilterSummary = document.querySelector("#control-totals-filte
 const controlTotalsReportContent = document.querySelector("#control-totals-report-content");
 const controlTotalsExportCsvButton = document.querySelector("#control-totals-export-csv-button");
 const controlTotalsExportPdfButton = document.querySelector("#control-totals-export-pdf-button");
-const controlTotalsReportImageButton = document.querySelector("#control-totals-report-image-button");
 const controlDetailForm = document.querySelector("#control-detail-form");
 const controlDetailIdInput = document.querySelector("#control-detail-id");
 const controlDetailPersonalInput = document.querySelector("#control-detail-personal");
@@ -2071,8 +2064,6 @@ let selectedEventRecordIds = new Set();
 let eventSortCriteria = [{ field: "fecha_inicio", direction: "desc" }];
 let currentEventReportImageCanvas = null;
 let currentEventReportImageFileName = "";
-let currentControlReportImageCanvas = null;
-let currentControlReportImageFileName = "";
 let controlTotalsSections = [];
 let controlTotalsCurrentSummary = "";
 const eventAssignmentSaveTimers = new Map();
@@ -3911,6 +3902,14 @@ function getControlWeekdayInfo(value) {
   };
 }
 
+function formatControlDayDate(item) {
+  return `${formatDisplayDate(item.date)} (${getControlWeekdayInfo(item.date).letter})`;
+}
+
+function formatControlShift(item) {
+  return `${item.start || "-"}-${item.end || "-"}=${formatMinutesAsHours(item.minutes)}`;
+}
+
 function controlPlannedTag(row) {
   return row.estado === "prevision" ? ` <span class="control-planned-tag">Previsión</span>` : "";
 }
@@ -4053,7 +4052,6 @@ function renderControlTotalsPanel(rows = filteredControlRecords) {
     const person = String(row.personal_resolved ?? getResolvedControlPersonal(row)).trim();
     const personName = person || "Sin personal";
     const puesto = String(row.puesto ?? "").trim() || "Sin puesto";
-    const dayKey = `${date}|${puesto}`;
     const week = getControlWeekKey(date);
     const weekKey = `${week.key}|${puesto}`;
 
@@ -4061,23 +4059,35 @@ function renderControlTotalsPanel(rows = filteredControlRecords) {
 
     if (!peopleGroups.has(personName)) {
       peopleGroups.set(personName, {
-        daily: new Map(),
+        daily: [],
         weekly: new Map(),
+        personalId: null,
+        minutes: 0,
+        plannedMinutes: 0,
       });
     }
 
     const group = peopleGroups.get(personName);
-    const daily = group.daily.get(dayKey) ?? { date, puesto, minutes: 0 };
-    daily.minutes += minutes;
-    group.daily.set(dayKey, daily);
+    const planned = row.estado === "prevision";
+    group.daily.push({
+      planned,
+      date,
+      puesto,
+      start: formatHourValue(row.hora_inicio).slice(0, 5),
+      end: formatHourValue(row.hora_fin).slice(0, 5),
+      minutes,
+    });
+    group.personalId ??= row.personal_id ?? null;
+    group[planned ? "plannedMinutes" : "minutes"] += minutes;
 
     const weekly = group.weekly.get(weekKey) ?? {
       weekKey: week.key,
       weekLabel: week.label,
       puesto,
       minutes: 0,
+      plannedMinutes: 0,
     };
-    weekly.minutes += minutes;
+    weekly[planned ? "plannedMinutes" : "minutes"] += minutes;
     group.weekly.set(weekKey, weekly);
 
     totalMinutes += minutes;
@@ -4087,7 +4097,7 @@ function renderControlTotalsPanel(rows = filteredControlRecords) {
   controlTotalsRecordCount.textContent = String(rows.length);
   controlTotalsHours.textContent = controlResultsTruncated
     ? "Acota filtros"
-    : formatMinutesAsHours(totalMinutes);
+    : formatControlSplitTotal(splitControlMinutes(rows));
   controlTotalsCurrentSummary = buildControlTotalsFilterSummary(filters);
   controlTotalsFilterSummary.textContent = controlTotalsCurrentSummary;
 
@@ -4108,33 +4118,34 @@ function renderControlTotalsPanel(rows = filteredControlRecords) {
     .sort(([left], [right]) => left.localeCompare(right, "es", { sensitivity: "base" }))
     .map(
       ([person, group], personIndex) => {
-        const dailyItems = [...group.daily.values()].sort(
-          (left, right) =>
-            left.date.localeCompare(right.date) ||
-            left.puesto.localeCompare(right.puesto, "es", { sensitivity: "base" })
+        const dailyItems = [...group.daily].sort(
+          (left, right) => left.date.localeCompare(right.date) || left.start.localeCompare(right.start)
         );
         const weeklyItems = [...group.weekly.values()].sort(
           (left, right) =>
             left.weekKey.localeCompare(right.weekKey) ||
             left.puesto.localeCompare(right.puesto, "es", { sensitivity: "base" })
         );
-        controlTotalsSections.push({ person, daily: dailyItems, weekly: weeklyItems });
+        const dates = dailyItems.map((item) => item.date);
+        controlTotalsSections.push({
+          person,
+          personalId: group.personalId,
+          daily: dailyItems,
+          weekly: weeklyItems,
+          minutes: group.minutes,
+          plannedMinutes: group.plannedMinutes,
+          from: filters.dateFrom || dates[0],
+          to: filters.dateTo || dates[dates.length - 1],
+        });
 
         const dailyRows = dailyItems
           .map((item) => {
             const weekday = getControlWeekdayInfo(item.date);
             return `
               <tr class="${escapeHtml(weekday.className)}">
-                <td class="weekday-marker-cell">
-                  <span
-                    class="weekday-marker"
-                    title="${escapeHtml(`${weekday.label} - ${formatDisplayDate(item.date)}`)}"
-                    aria-label="${escapeHtml(weekday.label)}"
-                  >${escapeHtml(weekday.letter)}</span>
-                </td>
-                <td>${escapeHtml(formatDisplayDate(item.date))}</td>
+                <td>${escapeHtml(formatControlDayDate(item))}${item.planned ? ' <span class="control-planned-tag">Previsión</span>' : ""}</td>
                 <td>${escapeHtml(item.puesto)}</td>
-                <td>${escapeHtml(formatMinutesAsHours(item.minutes))}</td>
+                <td>${escapeHtml(formatControlShift(item))}</td>
               </tr>
             `;
           })
@@ -4147,63 +4158,59 @@ function renderControlTotalsPanel(rows = filteredControlRecords) {
                 <td>${escapeHtml(item.weekLabel)}</td>
                 <td>${escapeHtml(item.puesto)}</td>
                 <td>${escapeHtml(formatMinutesAsHours(item.minutes))}</td>
+                <td>${escapeHtml(formatMinutesAsHours(item.plannedMinutes))}</td>
+                <td>${escapeHtml(formatMinutesAsHours(item.minutes + item.plannedMinutes))}</td>
               </tr>
             `
           )
           .join("");
 
-        const copyButton = (listing, label) => `
-          <button
-            type="button"
-            class="secondary-button control-totals-copy-png-button"
-            data-totals-index="${personIndex}"
-            data-totals-listing="${listing}"
-            title="${escapeHtml(label)}"
-            aria-label="${escapeHtml(label)}"
-          >Copiar PNG</button>
-        `;
-
         return `
           <section class="control-person-report-section">
-            <h4>${escapeHtml(person)}</h4>
-            <div class="control-totals-grid">
-              <section>
-                <div class="control-totals-listing-header">
-                  <h5>Total diario por puesto</h5>
-                  ${copyButton("daily", `Copiar PNG del total diario de ${person}`)}
-                </div>
-                <div class="table-wrapper control-totals-table-wrapper">
-                  <table>
-                    <thead>
-                      <tr>
-                        <th>Día</th>
-                        <th>Fecha</th>
-                        <th>Puesto</th>
-                        <th>Total horas</th>
-                      </tr>
-                    </thead>
-                    <tbody>${dailyRows}</tbody>
-                  </table>
-                </div>
-              </section>
-              <section>
-                <div class="control-totals-listing-header">
-                  <h5>Total por semana y puesto</h5>
-                  ${copyButton("weekly", `Copiar PNG del total semanal de ${person}`)}
-                </div>
-                <div class="table-wrapper control-totals-table-wrapper">
-                  <table>
-                    <thead>
-                      <tr>
-                        <th>Semana</th>
-                        <th>Puesto</th>
-                        <th>Total horas</th>
-                      </tr>
-                    </thead>
-                    <tbody>${weeklyRows}</tbody>
-                  </table>
-                </div>
-              </section>
+            <div class="control-totals-listing-header">
+              <h4>${escapeHtml(person)}</h4>
+              <span class="programming-report-section-actions">
+                <button type="button" class="compact-button" data-control-report-copy="${personIndex}"
+                  title="Copiar la imagen del informe de ${escapeHtml(person)}">Copiar PNG</button>
+                <button type="button" class="compact-button programming-report-whatsapp-button" data-control-report-whatsapp="${personIndex}"
+                  title="Copiar la imagen y abrir el WhatsApp de ${escapeHtml(person)}">WhatsApp</button>
+              </span>
+            </div>
+            <h5>Total diario</h5>
+            <div class="table-wrapper control-totals-table-wrapper">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Fecha (día)</th>
+                    <th>Puesto</th>
+                    <th>Entrada-salida=horas</th>
+                  </tr>
+                </thead>
+                <tbody>${dailyRows}</tbody>
+              </table>
+            </div>
+            <h5>Resumen semanal</h5>
+            <div class="table-wrapper control-totals-table-wrapper">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Semana</th>
+                    <th>Puesto</th>
+                    <th>Hechas</th>
+                    <th>Previstas</th>
+                    <th>Total</th>
+                  </tr>
+                </thead>
+                <tbody>${weeklyRows}</tbody>
+                <tfoot>
+                  <tr>
+                    <th colspan="2">Total</th>
+                    <th>${escapeHtml(formatMinutesAsHours(group.minutes))}</th>
+                    <th>${escapeHtml(formatMinutesAsHours(group.plannedMinutes))}</th>
+                    <th>${escapeHtml(formatMinutesAsHours(group.minutes + group.plannedMinutes))}</th>
+                  </tr>
+                </tfoot>
+              </table>
             </div>
           </section>
         `;
@@ -4216,10 +4223,10 @@ function openControlTotalsPanel() {
   controlTotalsPanel?.classList.remove("hidden");
   void (async () => {
     try {
-      setStatus("Preparando informe por personal...");
-      renderControlTotalsPanel(await fetchControlReportRows());
+      setStatus("Preparando informe...");
+      renderControlTotalsPanel(await fetchAllFilteredControlRecordsForBulk());
     } catch (error) {
-      setStatus(`No se pudo generar el informe por personal: ${error.message}`, "error");
+      setStatus(`No se pudo generar el informe: ${error.message}`, "error");
     }
   })();
 }
@@ -4302,11 +4309,11 @@ function renderControlPersonList() {
     .join("");
 }
 
-function controlPersonKpi(label, value, accent) {
-  return `<article class="control-person-kpi-card${accent ? " control-person-kpi-card-accent" : ""}">
-    <span class="control-person-kpi-label">${label}</span>
-    <strong>${escapeHtml(value)}</strong>
-  </article>`;
+function controlPersonCounterLine(title, worked, planned, total) {
+  const items = [["Hechas", worked], ["Previstas", planned], ["Total", total]]
+    .map(([label, value]) => `<span class="records-period-summary-item">${label} <strong>${escapeHtml(String(value))}</strong></span>`)
+    .join("");
+  return `<div class="records-period-summary-values"><span class="records-period-summary-item control-counter-title">${title}</span>${items}</div>`;
 }
 
 function renderControlPersonDetail() {
@@ -4357,22 +4364,15 @@ function renderControlPersonDetail() {
       <h4>${escapeHtml(group.name)}</h4>
     </div>
     <div class="control-person-detail-kpis">
-      ${[
-        ["Jornadas hechas", group.count, true],
-        ["Jornadas previstas", group.plannedCount],
-        ["Jornadas total", group.count + group.plannedCount],
-      ]
-        .map(([label, value, accent]) => controlPersonKpi(label, value, accent))
-        .join("")}
-    </div>
-    <div class="control-person-detail-kpis">
-      ${[
-        ["Horas hechas", formatMinutesAsHours(group.minutes), true],
-        ["Horas previstas", formatMinutesAsHours(group.plannedMinutes)],
-        ["Horas total", formatMinutesAsHours(group.minutes + group.plannedMinutes)],
-      ]
-        .map(([label, value, accent]) => controlPersonKpi(label, value, accent))
-        .join("")}
+      <div class="records-period-summary control-counter">
+        ${controlPersonCounterLine("Jornadas", group.count, group.plannedCount, group.count + group.plannedCount)}
+        ${controlPersonCounterLine(
+          "Horas",
+          formatMinutesAsHours(group.minutes),
+          formatMinutesAsHours(group.plannedMinutes),
+          formatMinutesAsHours(group.minutes + group.plannedMinutes)
+        )}
+      </div>
     </div>
     <div class="table-wrapper">
       <table>
@@ -4734,12 +4734,21 @@ async function fetchControlWorkedSummary(filters) {
   );
 }
 
-// Los informes suman horas hechas: las previsiones sólo entran si se piden.
-async function fetchControlReportRows() {
-  const rows = await fetchAllFilteredControlRecordsForBulk();
-  return buildControlFilters().estado === "prevision"
-    ? rows
-    : rows.filter((row) => row.estado !== "prevision");
+// Los informes llevan también las previsiones, marcadas y con sus horas aparte.
+function splitControlMinutes(rows) {
+  return rows.reduce(
+    (totals, row) => {
+      const minutes = calculateWorkedMinutes(row.hora_inicio, row.hora_fin);
+      if (row.estado === "prevision") totals.planned += minutes;
+      else totals.worked += minutes;
+      return totals;
+    },
+    { worked: 0, planned: 0 }
+  );
+}
+
+function formatControlSplitTotal({ worked, planned }) {
+  return `hechas ${formatMinutesAsHours(worked)} · previstas ${formatMinutesAsHours(planned)} · total ${formatMinutesAsHours(worked + planned)}`;
 }
 
 async function fetchAllFilteredControlRecordsForBulk(overrides = {}) {
@@ -4759,7 +4768,7 @@ async function fetchAllFilteredControlRecordsForBulk(overrides = {}) {
     let query = supabase
       .from("registros_horarios")
       .select(
-        "id, personal, dni, centro, puesto, fecha, hora_inicio, hora_fin, tipo_jornada, observacion, eliminado, control, origen, estado"
+        "id, personal, personal_id, dni, centro, puesto, fecha, hora_inicio, hora_fin, tipo_jornada, observacion, eliminado, control, origen, estado"
       )
       .range(offset, offset + pageSize - 1);
     query = applyControlFiltersToQuery(query, filters);
@@ -5772,7 +5781,7 @@ function exportControlRecordsToCsv() {
   void (async () => {
     try {
       setStatus("Preparando CSV de control personal...");
-      const rows = await fetchControlReportRows();
+      const rows = await fetchAllFilteredControlRecordsForBulk();
       if (!rows.length) {
         setStatus("No hay registros filtrados de control personal para exportar.", "error");
         return;
@@ -5788,6 +5797,7 @@ function exportControlRecordsToCsv() {
     "Horas",
     "Tipo jornada",
     "Observación",
+    "Previsión",
   ];
 
   const lines = [
@@ -5803,6 +5813,7 @@ function exportControlRecordsToCsv() {
         calculateWorkedHours(row.hora_inicio, row.hora_fin),
         row.tipo_jornada,
         row.observacion,
+        row.estado === "prevision" ? "Sí" : "",
       ]
         .map(toCsvValue)
         .join(",")
@@ -5821,164 +5832,135 @@ function exportControlRecordsToCsv() {
   })();
 }
 
+// PDF agrupado por persona (cada una empieza en hoja nueva), con lo mismo que el informe en pantalla.
+function buildControlPersonPdf(JsPdf, sections) {
+  const doc = new JsPdf({ orientation: "portrait", unit: "mm", format: "a4" });
+  const margin = 10;
+  const pageHeight = doc.internal.pageSize.getHeight();
+  const exportedAt = new Date().toLocaleString("es-ES");
+  let y = margin;
+
+  const drawTable = (columns, rows, { boldLastRow = false } = {}) => {
+    const drawRow = (cells, { header = false, bold = false } = {}) => {
+      doc.setFont("helvetica", header || bold ? "bold" : "normal");
+      doc.setFontSize(8);
+      const lines = columns.map((column, index) =>
+        doc.splitTextToSize(String(cells[index] ?? ""), column.width - 3)
+      );
+      const height = Math.max(6, Math.max(...lines.map((cell) => cell.length)) * 3.6 + 2.4);
+      let x = margin;
+      columns.forEach((column, index) => {
+        doc.setDrawColor(190, 196, 210);
+        doc.setFillColor(229, 231, 235);
+        doc.rect(x, y, column.width, height, header ? "FD" : "S");
+        doc.setTextColor(0, 31, 84);
+        doc.text(lines[index], x + 1.5, y + 4);
+        x += column.width;
+      });
+      y += height;
+    };
+    const drawHeader = () => drawRow(columns.map((column) => column.label), { header: true });
+    const ensureSpace = () => {
+      if (y + 12 <= pageHeight - margin) return;
+      doc.addPage();
+      y = margin;
+      drawHeader();
+    };
+
+    drawHeader();
+    rows.forEach((cells, index) => {
+      ensureSpace();
+      drawRow(cells, { bold: boldLastRow && index === rows.length - 1 });
+    });
+  };
+
+  sections.forEach((section, index) => {
+    if (index) doc.addPage();
+    y = margin + 5;
+    doc.setTextColor(0, 31, 84);
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(14);
+    doc.text(section.person, margin, y);
+    y += 6;
+    doc.setFont("helvetica", "normal");
+    doc.setFontSize(9);
+    doc.text(`Periodo: ${formatDisplayDate(section.from)} - ${formatDisplayDate(section.to)}`, margin, y);
+    doc.text(`Exportado: ${exportedAt}`, doc.internal.pageSize.getWidth() - margin, y, { align: "right" });
+    y += 5;
+
+    drawTable(
+      [
+        { label: "Fecha (día)", width: 32 },
+        { label: "Puesto", width: 94 },
+        { label: "Entrada-salida=horas", width: 42 },
+        { label: "Estado", width: 22 },
+      ],
+      section.daily.map((item) => [
+        formatControlDayDate(item),
+        item.puesto,
+        formatControlShift(item),
+        item.planned ? "Previsión" : "Hecho",
+      ])
+    );
+
+    y += 8;
+    if (y + 24 > pageHeight - margin) {
+      doc.addPage();
+      y = margin + 5;
+    }
+    doc.setTextColor(0, 31, 84);
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(11);
+    doc.text("Resumen semanal", margin, y);
+    y += 3;
+    drawTable(
+      [
+        { label: "Semana", width: 82 },
+        { label: "Puesto", width: 54 },
+        { label: "Hechas", width: 18 },
+        { label: "Previstas", width: 18 },
+        { label: "Total", width: 18 },
+      ],
+      [
+        ...section.weekly.map((item) => [
+          item.weekLabel,
+          item.puesto,
+          formatMinutesAsHours(item.minutes),
+          formatMinutesAsHours(item.plannedMinutes),
+          formatMinutesAsHours(item.minutes + item.plannedMinutes),
+        ]),
+        [
+          "Total",
+          "Todo el periodo",
+          formatMinutesAsHours(section.minutes),
+          formatMinutesAsHours(section.plannedMinutes),
+          formatMinutesAsHours(section.minutes + section.plannedMinutes),
+        ],
+      ],
+      { boldLastRow: true }
+    );
+  });
+
+  return doc;
+}
+
 function exportControlRecordsToPdf() {
   void (async () => {
     try {
       setStatus("Preparando PDF de control personal...");
-      const rows = await fetchControlReportRows();
-      if (!rows.length) {
+      renderControlTotalsPanel(await fetchAllFilteredControlRecordsForBulk());
+      if (!controlTotalsSections.length) {
         setStatus("No hay registros filtrados de control personal para exportar.", "error");
         return;
       }
 
       const { jsPDF } = await getJsPdfClient();
-      const doc = new jsPDF({
-        orientation: "landscape",
-        unit: "mm",
-        format: "a4",
-      });
-
-      const pageWidth = doc.internal.pageSize.getWidth();
-      const pageHeight = doc.internal.pageSize.getHeight();
-      const margin = 8;
-      const bottomMargin = 12;
-      const rowLineHeight = 3.8;
-      const cellPadding = 1.5;
-      const minRowHeight = 7;
-      const headerHeight = 9;
-      const columns = [
-        { label: "Día", key: "dia", width: 10 },
-        { label: "Personal", key: "personal", width: 42 },
-        { label: "Centro", key: "centro", width: 38 },
-        { label: "Puesto", key: "puesto", width: 30 },
-        { label: "Fecha", key: "fecha", width: 20 },
-        { label: "Inicio", key: "hora_inicio", width: 17 },
-        { label: "Fin", key: "hora_fin", width: 17 },
-        { label: "Horas", key: "horas", width: 16 },
-        { label: "Jornada", key: "tipo_jornada", width: 24 },
-        { label: "Observación", key: "observacion", width: 67 },
-      ];
-      const tableWidth = columns.reduce((total, column) => total + column.width, 0);
-      const tableLeft = Math.max(margin, (pageWidth - tableWidth) / 2);
-      let y = 14;
-
-      const ensureSpace = (requiredHeight) => {
-        if (y + requiredHeight <= pageHeight - bottomMargin) {
-          return;
-        }
-
-        doc.addPage();
-        y = margin;
-        drawTableHeader();
-      };
-
-      const filters = buildControlFilters();
-      const periodFrom = filters.dateFrom ? formatDisplayDate(filters.dateFrom) : "Sin fecha inicial";
-      const periodTo = filters.dateTo ? formatDisplayDate(filters.dateTo) : "Sin fecha final";
-      const exportedAt = new Date().toLocaleString("es-ES");
-
-      const getRowValue = (row, key) => {
-        if (key === "dia") return getControlWeekdayInfo(row.fecha).letter;
-        if (key === "personal") return row.personal_resolved || getResolvedControlPersonal(row) || "-";
-        if (key === "fecha") return formatDisplayDate(row.fecha) || "-";
-        if (key === "hora_inicio") return formatHourValue(row.hora_inicio) || "-";
-        if (key === "hora_fin") return formatHourValue(row.hora_fin) || "-";
-        if (key === "horas") return calculateWorkedHours(row.hora_inicio, row.hora_fin) || "-";
-        return row[key] || "-";
-      };
-
-      function drawTableHeader() {
-        doc.setFont("helvetica", "bold");
-        doc.setFontSize(8);
-
-        let x = tableLeft;
-        columns.forEach((column) => {
-          doc.setFillColor(225, 225, 225);
-          doc.setDrawColor(120, 120, 120);
-          doc.rect(x, y, column.width, headerHeight, "F");
-          doc.rect(x, y, column.width, headerHeight, "S");
-          doc.setTextColor(0, 0, 0);
-          const headerLines = doc.splitTextToSize(column.label, column.width - cellPadding * 2);
-          headerLines.slice(0, 2).forEach((line, lineIndex) => {
-            doc.text(line, x + cellPadding, y + 4 + lineIndex * 3.2);
-          });
-          x += column.width;
-        });
-        doc.setTextColor(0, 31, 84);
-        y += headerHeight;
-      }
-
-      doc.setFont("helvetica", "bold");
-      doc.setFontSize(15);
-      doc.text("Control personal", margin, y);
-      y += 7;
-
-      doc.setFont("helvetica", "normal");
-      doc.setFontSize(10);
-      doc.text(`Periodo evaluado: ${periodFrom} - ${periodTo}`, margin, y);
-      y += 5;
-      doc.text(`Generado: ${exportedAt}`, margin, y);
-      y += 7;
-
-      rows.forEach((row, index) => {
-        if (index === 0) {
-          drawTableHeader();
-        }
-
-        const cellLines = columns.map((column) =>
-          doc.splitTextToSize(String(getRowValue(row, column.key)), column.width - cellPadding * 2)
-        );
-        const rowHeight = Math.max(
-          minRowHeight,
-          ...cellLines.map((lines) => lines.length * rowLineHeight + cellPadding * 2)
-        );
-
-        ensureSpace(rowHeight);
-
-        doc.setFont("helvetica", "normal");
-        doc.setFontSize(7);
-        doc.setDrawColor(210, 219, 231);
-
-        let x = tableLeft;
-        columns.forEach((column, columnIndex) => {
-          doc.rect(x, y, column.width, rowHeight);
-          if (column.key === "dia") {
-            const weekday = getControlWeekdayInfo(row.fecha);
-            doc.setFont("helvetica", "bold");
-            doc.setTextColor(weekday.color);
-            doc.text(weekday.letter, x + column.width / 2, y + 4.5, {
-              align: "center",
-            });
-            doc.setFont("helvetica", "normal");
-            doc.setTextColor(0, 31, 84);
-            x += column.width;
-            return;
-          }
-
-          doc.text(cellLines[columnIndex], x + cellPadding, y + 4.5, {
-            maxWidth: column.width - cellPadding * 2,
-          });
-          x += column.width;
-        });
-        y += rowHeight;
-      });
-
-      const totalMinutes = rows.reduce((total, row) => {
-        return total + calculateWorkedMinutes(row.hora_inicio, row.hora_fin);
-      }, 0);
-      ensureSpace(18);
-      y += 5;
-      doc.setFont("helvetica", "bold");
-      doc.setFontSize(10);
-      doc.text("Resumen", margin, y);
-      y += 6;
-      doc.setFont("helvetica", "normal");
-      doc.text(`Numero de registros: ${rows.length}`, margin, y);
-      y += 5;
-      doc.text(`Suma de horas: ${formatMinutesAsHours(totalMinutes)}`, margin, y);
-
-      const dateSuffix = new Date().toISOString().slice(0, 10);
-      doc.save(`control-personal-${dateSuffix}.pdf`);
+      const doc = buildControlPersonPdf(jsPDF, controlTotalsSections);
+      const name =
+        controlTotalsSections.length === 1
+          ? sanitizeFileName(controlTotalsSections[0].person)
+          : new Date().toISOString().slice(0, 10);
+      doc.save(`control-personal-${name}.pdf`);
       setStatus("PDF de control personal generado correctamente.", "success");
     } catch (error) {
       setStatus(
@@ -5989,233 +5971,14 @@ function exportControlRecordsToPdf() {
   })();
 }
 
-function getControlReportImageFileName(personName, dateFrom, dateTo) {
-  return `control-personal-${sanitizeFileName(personName)}-${dateFrom || "sin-inicio"}-${dateTo || "sin-fin"}.png`;
-}
-
-async function getSelectedControlPersonalReportData() {
-  const rows = await fetchControlReportRows();
-  if (!rows.length) {
-    throw new Error("No hay registros filtrados de control personal para generar el PNG.");
-  }
-
-  const personNames = [
-    ...new Set(
-      rows
-        .map((row) => String(row.personal_resolved || getResolvedControlPersonal(row) || "").trim())
-        .filter(Boolean)
-    ),
-  ];
-
-  if (personNames.length !== 1) {
-    throw new Error("Filtra una unica persona en Control personal antes de generar el PNG.");
-  }
-
-  const normalizedDates = rows
-    .map((row) => normalizeImportedDate(row.fecha) || String(row.fecha ?? "").trim())
-    .filter(Boolean)
-    .sort();
-  const filters = buildControlFilters();
-  const dateFrom = filters.dateFrom || normalizedDates[0] || "";
-  const dateTo = filters.dateTo || normalizedDates[normalizedDates.length - 1] || "";
-  const sortedRows = [...rows].sort((left, right) => {
-    const leftDate = normalizeImportedDate(left.fecha) || String(left.fecha ?? "");
-    const rightDate = normalizeImportedDate(right.fecha) || String(right.fecha ?? "");
-    return (
-      leftDate.localeCompare(rightDate) ||
-      String(left.hora_inicio ?? "").localeCompare(String(right.hora_inicio ?? "")) ||
-      String(left.centro ?? "").localeCompare(String(right.centro ?? ""), "es", { sensitivity: "base" })
-    );
-  });
-
-  return {
-    personName: personNames[0],
-    dateFrom,
-    dateTo,
-    rows: sortedRows,
-    totalMinutes: sortedRows.reduce(
-      (total, row) => total + calculateWorkedMinutes(row.hora_inicio, row.hora_fin),
-      0
-    ),
-  };
-}
-
-function drawControlPersonalReportImage(reportData) {
-  const { personName, dateFrom, dateTo, rows, totalMinutes } = reportData;
-  const scale = 2;
-  const margin = 40;
-  const tableWidth = 1460;
-  const canvasWidth = tableWidth + margin * 2;
-  const columns = [
-    { label: "Dia", key: "dia", width: 70 },
-    { label: "Fecha", key: "fecha", width: 140 },
-    { label: "Centro", key: "centro", width: 320 },
-    { label: "Puesto", key: "puesto", width: 250 },
-    { label: "Inicio", key: "inicio", width: 100 },
-    { label: "Fin", key: "fin", width: 100 },
-    { label: "Horas", key: "horas", width: 110 },
-    { label: "Jornada", key: "jornada", width: 170 },
-    { label: "Observacion", key: "observacion", width: 200 },
-  ];
-  const lineHeight = 26;
-  const cellPadding = 10;
-  const headerHeight = 42;
-  const titleHeight = 136;
-  const footerHeight = 72;
-  const scratchCanvas = document.createElement("canvas");
-  const scratchContext = scratchCanvas.getContext("2d");
-
-  scratchContext.font = "24px Arial";
-  const rowLayouts = rows.map((row) => {
-    const normalizedDate = normalizeImportedDate(row.fecha) || row.fecha;
-    const values = {
-      dia: getControlWeekdayInfo(normalizedDate).letter,
-      fecha: formatDisplayDate(normalizedDate),
-      centro: row.centro || "-",
-      puesto: row.puesto || "-",
-      inicio: formatHourValue(row.hora_inicio).slice(0, 5) || "-",
-      fin: formatHourValue(row.hora_fin).slice(0, 5) || "-",
-      horas: formatMinutesAsHours(calculateWorkedMinutes(row.hora_inicio, row.hora_fin)),
-      jornada: row.tipo_jornada || "-",
-      observacion: row.observacion || "-",
-    };
-    const cellLines = columns.map((column) =>
-      wrapCanvasText(scratchContext, values[column.key] || "-", column.width - cellPadding * 2)
-    );
-    const rowHeight = Math.max(46, Math.max(...cellLines.map((lines) => lines.length)) * lineHeight + cellPadding * 2);
-    return { cellLines, rowHeight };
-  });
-
-  const canvasHeight =
-    titleHeight +
-    headerHeight +
-    rowLayouts.reduce((total, layout) => total + layout.rowHeight, 0) +
-    footerHeight;
-  const canvas = document.createElement("canvas");
-  canvas.width = canvasWidth * scale;
-  canvas.height = canvasHeight * scale;
-  const context = canvas.getContext("2d");
-  context.scale(scale, scale);
-
-  context.fillStyle = "#ffffff";
-  context.fillRect(0, 0, canvasWidth, canvasHeight);
-  context.fillStyle = "#001f54";
-  context.font = "bold 34px Arial";
-  context.fillText("Informe de control personal", margin, 46);
-  context.font = "bold 26px Arial";
-  context.fillText(personName, margin, 82);
-  context.font = "22px Arial";
-  context.fillText(`Periodo: ${formatDisplayDate(dateFrom) || "Sin fecha inicial"} - ${formatDisplayDate(dateTo) || "Sin fecha final"}`, margin, 114);
-
-  let y = titleHeight;
-  let x = margin;
-  context.font = "bold 20px Arial";
-  columns.forEach((column) => {
-    context.fillStyle = "#e5e7eb";
-    context.fillRect(x, y, column.width, headerHeight);
-    context.strokeStyle = "#94a3b8";
-    context.strokeRect(x, y, column.width, headerHeight);
-    context.fillStyle = "#111827";
-    context.fillText(column.label, x + cellPadding, y + 27);
-    x += column.width;
-  });
-  y += headerHeight;
-
-  rowLayouts.forEach(({ cellLines, rowHeight }) => {
-    x = margin;
-    context.font = "20px Arial";
-    columns.forEach((column, columnIndex) => {
-      context.strokeStyle = "#d6dbe7";
-      context.strokeRect(x, y, column.width, rowHeight);
-      context.fillStyle = "#001f54";
-      cellLines[columnIndex].forEach((line, lineIndex) => {
-        context.fillText(line, x + cellPadding, y + cellPadding + 20 + lineIndex * lineHeight);
-      });
-      x += column.width;
-    });
-    y += rowHeight;
-  });
-
-  const hoursColumn = columns.find((column) => column.key === "horas");
-  const hoursLeft = margin + columns.slice(0, columns.indexOf(hoursColumn)).reduce((total, column) => total + column.width, 0);
-  context.fillStyle = "#f1f5f9";
-  context.fillRect(margin, y, tableWidth, 46);
-  context.strokeStyle = "#94a3b8";
-  context.strokeRect(margin, y, tableWidth, 46);
-  context.fillStyle = "#001f54";
-  context.font = "bold 22px Arial";
-  context.fillText("Total", margin + cellPadding, y + 30);
-  context.fillText(formatMinutesAsHours(totalMinutes), hoursLeft + cellPadding, y + 30);
-
-  context.fillStyle = "#64748b";
-  context.font = "18px Arial";
-  context.fillText(`Generado: ${new Date().toLocaleString("es-ES")}`, margin, canvasHeight - 12);
-
-  return canvas;
-}
-
-function closeControlReportImagePanel() {
-  controlReportImagePanel?.classList.add("hidden");
-}
-
-function showControlPersonalReportImage() {
-  void (async () => {
-    try {
-      const reportData = await getSelectedControlPersonalReportData();
-      currentControlReportImageCanvas = drawControlPersonalReportImage(reportData);
-      currentControlReportImageFileName = getControlReportImageFileName(
-        reportData.personName,
-        reportData.dateFrom,
-        reportData.dateTo
-      );
-
-      if (controlReportImagePreview) {
-        controlReportImagePreview.src = currentControlReportImageCanvas.toDataURL("image/png");
-      }
-      controlReportImagePanel?.classList.remove("hidden");
-      setStatus("Imagen del informe de control generada correctamente.", "success");
-    } catch (error) {
-      setStatus(error?.message || "No se pudo generar la imagen del informe de control.", "error");
-    }
-  })();
-}
-
-async function copyControlReportImageToClipboard() {
-  try {
-    if (!currentControlReportImageCanvas) {
-      throw new Error("Genera primero la imagen del informe.");
-    }
-    if (!navigator.clipboard || typeof window.ClipboardItem === "undefined") {
-      throw new Error("El navegador no permite copiar imagenes al portapapeles.");
-    }
-    const blob = await canvasToBlob(currentControlReportImageCanvas);
-    await navigator.clipboard.write([new ClipboardItem({ "image/png": blob })]);
-    setStatus("Imagen copiada al portapapeles.", "success");
-  } catch (error) {
-    setStatus(error?.message || "No se pudo copiar la imagen.", "error");
-  }
-}
-
-async function downloadControlReportImage() {
-  try {
-    if (!currentControlReportImageCanvas) {
-      throw new Error("Genera primero la imagen del informe.");
-    }
-    const blob = await canvasToBlob(currentControlReportImageCanvas);
-    triggerDownload(blob, currentControlReportImageFileName || "informe-control-personal.png");
-  } catch (error) {
-    setStatus(error?.message || "No se pudo descargar la imagen.", "error");
-  }
-}
-
-function drawControlTotalsListingImage({ title, subtitle, columns, rows }) {
+function drawControlTotalsListingImage({ title, subtitle, columns, rows, boldLastRow = false, footer = true }) {
   const scale = 2;
   const margin = 40;
   const cellPadding = 10;
   const lineHeight = 26;
   const headerHeight = 42;
   const titleHeight = subtitle ? 108 : 72;
-  const footerHeight = 52;
+  const footerHeight = footer ? 52 : 8;
   const tableWidth = columns.reduce((total, column) => total + column.width, 0);
   const canvasWidth = tableWidth + margin * 2;
   const scratchContext = document.createElement("canvas").getContext("2d");
@@ -6268,9 +6031,9 @@ function drawControlTotalsListingImage({ title, subtitle, columns, rows }) {
   });
   y += headerHeight;
 
-  rowLayouts.forEach(({ cellLines, rowHeight }) => {
+  rowLayouts.forEach(({ cellLines, rowHeight }, rowIndex) => {
     x = margin;
-    context.font = "18px Arial";
+    context.font = boldLastRow && rowIndex === rowLayouts.length - 1 ? "bold 18px Arial" : "18px Arial";
     columns.forEach((column, columnIndex) => {
       context.strokeStyle = "#d6dbe7";
       context.strokeRect(x, y, column.width, rowHeight);
@@ -6283,79 +6046,99 @@ function drawControlTotalsListingImage({ title, subtitle, columns, rows }) {
     y += rowHeight;
   });
 
-  context.fillStyle = "#64748b";
-  context.font = "16px Arial";
-  context.fillText(`Generado: ${new Date().toLocaleString("es-ES")}`, margin, canvasHeight - 14);
+  if (footer) {
+    context.fillStyle = "#64748b";
+    context.font = "16px Arial";
+    context.fillText(`Generado: ${new Date().toLocaleString("es-ES")}`, margin, canvasHeight - 14);
+  }
 
   return canvas;
 }
 
-async function copyControlTotalsListingImage(index, listing) {
-  try {
-    const section = controlTotalsSections[index];
-    if (!section) {
-      throw new Error("No hay datos del listado para copiar.");
-    }
-
-    let title;
-    let columns;
-    let rows;
-    if (listing === "weekly") {
-      title = `${section.person} · Total por semana y puesto`;
-      columns = [
-        { label: "Semana", width: 340 },
-        { label: "Puesto", width: 260 },
-        { label: "Total horas", width: 150 },
-      ];
-      rows = section.weekly.map((item) => [
+// Una sola imagen por persona: el detalle diario y, debajo, el resumen semanal con su total.
+function drawControlPersonSummaryImage(section) {
+  const daily = drawControlTotalsListingImage({
+    title: section.person,
+    subtitle: `Periodo: ${formatDisplayDate(section.from)} - ${formatDisplayDate(section.to)}`,
+    columns: [
+      { label: "Fecha (día)", width: 180 },
+      { label: "Puesto", width: 360 },
+      { label: "Entrada-salida=horas", width: 240 },
+      { label: "Estado", width: 130 },
+    ],
+    rows: section.daily.map((item) => [
+      formatControlDayDate(item),
+      item.puesto,
+      formatControlShift(item),
+      item.planned ? "Previsión" : "Hecho",
+    ]),
+    footer: false,
+  });
+  const weekly = drawControlTotalsListingImage({
+    title: "Resumen semanal",
+    columns: [
+      { label: "Semana", width: 370 },
+      { label: "Puesto", width: 240 },
+      { label: "Hechas", width: 100 },
+      { label: "Previstas", width: 100 },
+      { label: "Total", width: 100 },
+    ],
+    rows: [
+      ...section.weekly.map((item) => [
         item.weekLabel,
         item.puesto,
         formatMinutesAsHours(item.minutes),
-      ]);
-    } else {
-      title = `${section.person} · Total diario por puesto`;
-      columns = [
-        { label: "Día", width: 70 },
-        { label: "Fecha", width: 150 },
-        { label: "Puesto", width: 260 },
-        { label: "Total horas", width: 150 },
-      ];
-      rows = section.daily.map((item) => [
-        getControlWeekdayInfo(item.date).letter,
-        formatDisplayDate(item.date),
-        item.puesto,
-        formatMinutesAsHours(item.minutes),
-      ]);
+        formatMinutesAsHours(item.plannedMinutes),
+        formatMinutesAsHours(item.minutes + item.plannedMinutes),
+      ]),
+      [
+        "Total",
+        "Todo el periodo",
+        formatMinutesAsHours(section.minutes),
+        formatMinutesAsHours(section.plannedMinutes),
+        formatMinutesAsHours(section.minutes + section.plannedMinutes),
+      ],
+    ],
+    boldLastRow: true,
+  });
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.max(daily.width, weekly.width);
+  canvas.height = daily.height + weekly.height;
+  const context = canvas.getContext("2d");
+  context.fillStyle = "#ffffff";
+  context.fillRect(0, 0, canvas.width, canvas.height);
+  context.drawImage(daily, 0, 0);
+  context.drawImage(weekly, 0, daily.height);
+  return canvas;
+}
+
+async function copyControlPersonReportImage(index) {
+  try {
+    const section = controlTotalsSections[Number(index)];
+    if (!section) {
+      throw new Error("No hay datos del informe para copiar.");
     }
-
-    if (!rows.length) {
-      throw new Error("El listado no tiene filas para copiar.");
-    }
-
-    const canvas = drawControlTotalsListingImage({
-      title,
-      subtitle: controlTotalsCurrentSummary,
-      columns,
-      rows,
-    });
-    const blob = await canvasToBlob(canvas);
-    const fileName = `control-${sanitizeFileName(section.person)}-${listing === "weekly" ? "semanal" : "diario"}.png`;
-
+    const blob = await canvasToBlob(drawControlPersonSummaryImage(section));
     if (navigator.clipboard && typeof window.ClipboardItem !== "undefined") {
       try {
         await navigator.clipboard.write([new ClipboardItem({ "image/png": blob })]);
-        setStatus("Imagen del listado copiada al portapapeles.", "success");
+        setStatus(`Imagen de ${section.person} copiada al portapapeles.`, "success");
+        showPublicToastMessage("Imagen copiada");
         return;
       } catch (clipboardError) {
         // El portapapeles puede fallar (permisos o foco): caemos a descarga.
       }
     }
-
-    triggerDownload(blob, fileName);
-    setStatus("No se pudo copiar al portapapeles; se ha descargado el PNG.", "success");
+    triggerDownload(blob, `informe-${sanitizeFileName(section.person)}.png`);
+    showPublicToastMessage("No se pudo copiar: PNG descargado");
   } catch (error) {
-    setStatus(error?.message || "No se pudo copiar la imagen del listado.", "error");
+    setStatus(error?.message || "No se pudo copiar la imagen.", "error");
   }
+}
+
+function sendControlPersonReportWhatsapp(index) {
+  const section = controlTotalsSections[Number(index)];
+  void sendPersonImageByWhatsapp(section, () => drawControlPersonSummaryImage(section));
 }
 
 
@@ -9040,18 +8823,22 @@ function normalizeWhatsappPhone(...candidates) {
 
 // WhatsApp no permite que una web pegue una imagen en un chat: se copia la imagen, se abre el chat
 // de la persona (por su móvil de la ficha) y solo hay que pegar con Ctrl+V.
-async function sendProgrammingReportPersonWhatsapp(index) {
+function sendProgrammingReportPersonWhatsapp(index) {
   const data = programmingReportPreviewData[Number(index)];
+  return sendPersonImageByWhatsapp(data, () => drawProgrammingPersonReportImage(data));
+}
+
+async function sendPersonImageByWhatsapp(data, drawImage) {
   try {
     if (!data) {
-      throw new Error("No se encontró la programación de esa persona.");
+      throw new Error("No se encontraron los datos de esa persona.");
     }
     if (!navigator.clipboard || typeof window.ClipboardItem === "undefined") {
       throw new Error("El navegador no permite copiar imagenes al portapapeles.");
     }
     // Primero la copia (con la página aún en primer plano) y después se abre WhatsApp: al abrir la
     // pestaña el navegador quita el foco al documento y el portapapeles rechazaría la escritura.
-    const blob = await canvasToBlob(drawProgrammingPersonReportImage(data));
+    const blob = await canvasToBlob(drawImage());
     await navigator.clipboard.write([new ClipboardItem({ "image/png": blob })]);
 
     let phone = "";
@@ -40063,24 +39850,11 @@ async function init() {
   controlTotalsButton?.addEventListener("click", openControlTotalsPanel);
   controlTotalsExportCsvButton?.addEventListener("click", exportControlRecordsToCsv);
   controlTotalsExportPdfButton?.addEventListener("click", exportControlRecordsToPdf);
-  controlTotalsReportImageButton?.addEventListener("click", showControlPersonalReportImage);
   controlTotalsReportContent?.addEventListener("click", (event) => {
-    const button = event.target.closest(".control-totals-copy-png-button");
-    if (!button) {
-      return;
-    }
-    void copyControlTotalsListingImage(
-      Number(button.dataset.totalsIndex),
-      button.dataset.totalsListing
-    );
-  });
-  closeControlReportImageButton?.addEventListener("click", closeControlReportImagePanel);
-  controlReportImageBackdrop?.addEventListener("click", closeControlReportImagePanel);
-  copyControlReportImageButton?.addEventListener("click", () => {
-    void copyControlReportImageToClipboard();
-  });
-  downloadControlReportImageButton?.addEventListener("click", () => {
-    void downloadControlReportImage();
+    const copyButton = event.target.closest("[data-control-report-copy]");
+    if (copyButton) void copyControlPersonReportImage(copyButton.dataset.controlReportCopy);
+    const whatsappButton = event.target.closest("[data-control-report-whatsapp]");
+    if (whatsappButton) sendControlPersonReportWhatsapp(whatsappButton.dataset.controlReportWhatsapp);
   });
   controlImportCsvButton?.addEventListener("click", openControlImportPanel);
   closeControlImportButton?.addEventListener("click", closeControlImportPanel);
