@@ -22,7 +22,7 @@ $sites = @(
   @{
     Name = "ficha"
     Source = Join-Path $root "ficha"
-    Files = @("index.html", "fichajes.js", "fichajes.css", "listado.html", "listado.js", "listado.css", "config.js", ".htaccess", "manifest.json")
+    Files = @("index.html", "fichajes.js", "fichajes.css", "listado.html", "listado.js", "listado.css", "lista.html", "lista.js", "config.js", ".htaccess", "manifest.json")
     Directories = @("icons")
   },
   @{

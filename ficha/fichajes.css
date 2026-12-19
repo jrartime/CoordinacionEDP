@@ -124,3 +124,30 @@ main { padding-bottom: 96px; }
 
 /* El listado es para la web: en el móvil está «Mi mes». */
 @media (max-width: 767px) { #choose-list { display: none; } }
+
+/* Pasar lista: aparte de los botones de fichaje. */
+a.choice.roll { margin-top: 18px; background: #00786f; border-color: #00786f; color: #fff; }
+.choice.roll span { color: #d1fae5; }
+.tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 12px 0; }
+.tabs button.active { background: #00786f; border-color: #00786f; color: #fff; font-weight: 600; }
+#lista-view, #alumnado-view { display: grid; gap: 10px; margin-top: 12px; }
+#lista-view .day-nav { margin-bottom: 0; }
+.pupils { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.pupils-title { margin-top: 6px; font-weight: 700; color: #00786f; }
+.pupil { display: grid; grid-template-columns: 1fr auto; gap: 8px; align-items: center; padding: 8px 10px; border: 1px solid #e5e7eb; border-radius: 10px; background: #fff; }
+.pupil-check { display: flex; align-items: center; gap: 12px; min-height: 44px; font-size: 1rem; color: #101828; cursor: pointer; }
+.pupil-check input { width: 28px; height: 28px; min-height: 0; flex: none; accent-color: #00786f; }
+.pupil-name { display: grid; gap: 3px; }
+.pupil-more { min-height: 36px; padding: 4px 10px; font-size: 0.8rem; }
+.pupil-details { grid-column: 1 / -1; display: grid; gap: 4px; border-top: 1px solid #e5e7eb; padding-top: 8px; font-size: 0.9rem; color: #4a5565; }
+.pupil-details p { margin: 0; }
+.tags { display: flex; flex-wrap: wrap; gap: 4px; }
+.tag { padding: 1px 7px; border-radius: 999px; background: #f3f4f6; font-size: 0.72rem; color: #4a5565; }
+.tag.danger { background: #fee2e2; color: #9f0712; }
+.tag.warn { background: #fef3c6; color: #973c00; }
+.tag.ok { background: #dcfce7; color: #016630; }
+.pupil-pick { display: grid; gap: 2px; width: 100%; text-align: left; }
+.pupil-pick span { font-size: 0.8rem; color: #6a7282; }
+.pupil-fields { display: grid; gap: 10px; }
+.pupil-fields label.pupil-inline { display: flex; justify-content: space-between; align-items: center; }
+.pupil-inline input { width: 24px; height: 24px; min-height: 0; }
