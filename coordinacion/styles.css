@@ -2018,23 +2018,6 @@ button.records-ausencia-chip:hover {
   gap: 6px;
 }
 
-.control-results-summary .summary-chip {
-  min-width: 126px;
-  padding: 6px 10px;
-  border-radius: 9px;
-}
-
-.control-results-summary .summary-chip strong {
-  margin-top: 1px;
-  font-size: 1rem;
-  line-height: 1.15;
-}
-
-.control-results-summary .summary-label {
-  font-size: 0.7rem;
-  line-height: 1.1;
-}
-
 .control-primary-actions,
 .control-file-actions {
   display: flex;
@@ -2114,47 +2097,6 @@ button.records-ausencia-chip:hover {
 
 .control-person-view.hidden {
   display: none;
-}
-
-.control-person-kpis {
-  display: flex;
-  gap: 6px;
-  flex-wrap: wrap;
-  margin-bottom: 10px;
-}
-
-.control-person-kpi-card {
-  min-width: 126px;
-  flex: 0 1 126px;
-  padding: 6px 10px;
-  border: 1px solid var(--line);
-  border-radius: 9px;
-  background: #f9fafb;
-}
-
-.control-person-kpi-card-accent {
-  background: #ecfdf3;
-  border-color: #b8e6c9;
-}
-
-.control-person-kpi-card-accent strong {
-  color: var(--success);
-}
-
-.control-person-kpi-label {
-  display: block;
-  color: var(--muted);
-  font-size: 0.7rem;
-  line-height: 1.1;
-  text-transform: uppercase;
-  letter-spacing: 0.03em;
-}
-
-.control-person-kpi-card strong {
-  display: block;
-  margin-top: 1px;
-  font-size: 1rem;
-  line-height: 1.15;
 }
 
 .control-person-layout {
@@ -10086,4 +10028,60 @@ button.personal-cert-badge:hover {
   color: #8a5300;
   font-size: 0.7rem;
   font-weight: 700;
+}
+
+/* Control personal: contadores compactos, como los de Registros. */
+.control-results-summary .control-counter {
+  margin: 0;
+  align-content: center;
+}
+
+.control-counter .records-period-summary-values {
+  justify-content: flex-start;
+  justify-self: start;
+}
+
+.control-counter-title {
+  min-width: 52px;
+  color: var(--text);
+  font-weight: 700;
+}
+
+.control-person-detail-kpis .control-counter {
+  margin-inline: 0;
+}
+
+.control-counter strong {
+  color: var(--text);
+}
+
+/* Control personal: el informe es una ventana modal. */
+.control-totals-drawer.image-preview-dialog {
+  display: grid;
+  gap: 12px;
+  align-content: start;
+  width: min(900px, calc(100vw - 48px));
+}
+
+.control-totals-metrics .control-counter {
+  margin: 0;
+}
+
+.control-totals-table-wrapper tfoot th {
+  text-align: left;
+}
+
+.control-totals-table-wrapper .weekday-marker-cell {
+  text-align: left;
+}
+
+/* Informe de control personal: cada columna mide lo que su contenido. */
+.control-totals-drawer .control-totals-table-wrapper table {
+  width: auto;
+  table-layout: auto;
+}
+
+.control-totals-drawer .control-totals-table-wrapper :is(th, td) {
+  padding-right: 22px;
+  white-space: nowrap;
 }
