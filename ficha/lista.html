@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Pasar lista EDP</title>
+    <link rel="manifest" href="./manifest.json" />
+    <meta name="theme-color" content="#00786f" />
+    <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png" />
+    <link rel="stylesheet" href="./fichajes.css?v=20261219-1" />
+  </head>
+  <body>
+    <header class="bar">
+      <a id="back-button" class="bar-button" href="./">‹ Volver</a>
+      <h1>Pasar lista</h1>
+      <button id="logout-button" type="button" class="bar-button">Salir</button>
+    </header>
+
+    <main>
+      <p id="status" class="status" role="status" aria-live="polite">Cargando…</p>
+      <div id="content" hidden>
+        <label>Centro
+          <select id="centro"></select>
+        </label>
+        <nav id="tabs" class="tabs" hidden>
+          <button type="button" data-tab="lista">Lista del día</button>
+          <button type="button" data-tab="alumnado">Alumnado</button>
+        </nav>
+        <section id="lista-view">
+          <nav class="day-nav">
+            <button id="prev-day" type="button" aria-label="Día anterior">‹</button>
+            <div>
+              <strong id="day-title"></strong>
+              <button id="today-button" type="button" class="link">Ir a hoy</button>
+            </div>
+            <button id="next-day" type="button" aria-label="Día siguiente">›</button>
+          </nav>
+          <p id="day-note" class="hint"></p>
+          <ul id="day-list" class="pupils"></ul>
+        </section>
+        <section id="alumnado-view" hidden>
+          <input id="search" type="search" placeholder="Buscar alumno…" autocomplete="off" />
+          <ul id="pupil-list" class="pupils"></ul>
+        </section>
+      </div>
+    </main>
+
+    <dialog id="pupil">
+      <form id="pupil-form">
+        <h2 id="pupil-title"></h2>
+        <div id="pupil-fields" class="pupil-fields"></div>
+        <p id="pupil-status" class="status error" role="alert"></p>
+        <button type="submit" class="primary">Guardar cambios</button>
+        <button id="pupil-close" type="button">Cerrar</button>
+      </form>
+    </dialog>
+
+    <script src="./config.js"></script>
+    <script src="../shared/supabase-client.js"></script>
+    <script src="./lista.js?v=20261219-1" defer></script>
+  </body>
+</html>

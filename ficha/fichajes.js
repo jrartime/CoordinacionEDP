@@ -54,8 +54,9 @@
 
   async function openChoose() {
     // Quien venía del listado sin sesión vuelve a él al entrar.
-    if (new URLSearchParams(window.location.search).get("volver") === "listado") {
-      window.location.replace("./listado.html");
+    const volver = new URLSearchParams(window.location.search).get("volver");
+    if (volver === "listado" || volver === "lista") {
+      window.location.replace(`./${volver}.html`);
       return;
     }
     show("choose-view");
@@ -64,6 +65,12 @@
     const hint = $("choose-schedule-hint");
     button.disabled = true;
     hint.textContent = "Comprobando…";
+    // Sólo aparece si tiene algún centro de Concilia.
+    $("choose-roll").hidden = true;
+    rpc("fichaje_lista_centros").then(
+      (centros) => { $("choose-roll").hidden = !centros.length; },
+      () => {},
+    );
 
     try {
       const today = todayIso();
